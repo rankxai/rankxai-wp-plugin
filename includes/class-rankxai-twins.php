@@ -572,12 +572,30 @@ class RankXAI_Twins {
 	/**
 	 * Build (and cache) the twin for a post.
 	 *
-	 * Editing the post or the context block changes the cache key.
+	 * Always built as a logged-out visitor, whoever asks, so the cached copy holds
+	 * only what the public page shows. Editing the post or the context block
+	 * changes the cache key.
 	 *
 	 * @param WP_Post $post Post.
 	 * @return string
 	 */
 	public static function markdown_for( $post ) {
+		return RankXAI_Markdown::as_visitor(
+			function () use ( $post ) {
+				return self::build_markdown( $post );
+			}
+		);
+	}
+
+	/**
+	 * Build (and cache) the twin for a post, in the current user's context.
+	 *
+	 * Only called through markdown_for(), which runs it as a logged-out visitor.
+	 *
+	 * @param WP_Post $post Post.
+	 * @return string
+	 */
+	private static function build_markdown( $post ) {
 		$context = self::context();
 		// Price and stock change without a post edit, so product facts are in the key.
 		$key = 'rankxai_md_' . $post->ID . '_' . md5(
@@ -930,7 +948,11 @@ class RankXAI_Twins {
 			return null;
 		}
 
-		$source = RankXAI_Markdown::rendered_content( $best );
+		$source = RankXAI_Markdown::as_visitor(
+			function () use ( $best ) {
+				return RankXAI_Markdown::rendered_content( $best );
+			}
+		);
 		if ( '' === trim( $source ) ) {
 			return null;
 		}

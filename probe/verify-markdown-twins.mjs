@@ -377,6 +377,37 @@ async function run() {
     : bad(`ON — ${encodedPath}.md answered ${encoded.status} ${encoded.ct}`)
   await wpCapture(['post', 'delete', encodedId.trim(), '--force'])
 
+  // A copy is cached for everyone, so it must never hold what only the person who
+  // first opened it could see. rankxai-viewer-fixture.php prints who is signed in.
+  const viewerId = (await wpCapture([
+    'post', 'create', '--post_type=post', '--post_title=Viewer probe', '--post_name=rankxai-viewer-probe',
+    '--post_status=publish', '--post_content=<p>Viewer probe.</p><p>[rankxai_viewer]</p>', '--porcelain',
+  ])).trim()
+  const viewerPath = new URL(await wpCapture(['eval', `echo get_permalink(${viewerId});`])).pathname.replace(/\/$/, '')
+  const login = await fetch(`${BASE}/wp-login.php`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: 'wordpress_test_cookie=WP%20Cookie%20check' },
+    body: 'log=admin&pwd=password&testcookie=1&redirect_to=%2Fwp-admin%2F',
+  })
+  const cookie = login.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
+  has(/wordpress_logged_in/, cookie)
+    ? ok('VIEWER — CONTROL: the probe is signed in as the administrator')
+    : bad('VIEWER — CONTROL: could not sign in, so the check below proves nothing')
+  const signedIn = await raw(`${viewerPath}.md`, { headers: { Cookie: cookie } })
+  const signedOut = await raw(`${viewerPath}.md`)
+  has(/VIEWER-SIGNED-OUT/, signedIn.body) && !has(/VIEWER-SIGNED-IN/, signedIn.body)
+    ? ok('VIEWER — a signed-in administrator is served the logged-out copy')
+    : bad(`VIEWER — the administrator's copy holds ${(signedIn.body.match(/VIEWER-[\w-]+/) || ['nothing'])[0]}`)
+  has(/VIEWER-SIGNED-OUT/, signedOut.body) && !has(/VIEWER-SIGNED-IN/, signedOut.body)
+    ? ok('VIEWER — the cached copy a visitor then gets holds nothing the administrator saw')
+    : bad(`VIEWER — a visitor was served ${(signedOut.body.match(/VIEWER-[\w-]+/) || ['nothing'])[0]}`)
+  const viewerUser = await wpCapture(['eval', `RankXAI_Twins::markdown_for(get_post(${viewerId})); echo get_current_user_id();`, '--user=admin'])
+  viewerUser === '1'
+    ? ok('VIEWER — the signed-in user is restored after the copy is built')
+    : bad(`VIEWER — after building the copy the current user is ${viewerUser}`)
+  await wpCapture(['post', 'delete', viewerId, '--force'])
+
   await setTwins({ enabled: false, context: '' })
   await apiJson('/rankxai/v1/documents/agents_md', { method: 'DELETE' })
 

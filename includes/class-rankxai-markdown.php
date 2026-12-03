@@ -73,6 +73,29 @@ class RankXAI_Markdown {
 	}
 
 	/**
+	 * Run a callback as a logged-out visitor, then restore the current user.
+	 *
+	 * Blocks and shortcodes can show content only a signed-in user may see, so
+	 * anything rendered for the public, or stored and shown to anyone else, is
+	 * rendered this way.
+	 *
+	 * @param callable $callback Work to do.
+	 * @return mixed The callback's return value.
+	 */
+	public static function as_visitor( $callback ) {
+		$user = get_current_user_id();
+		if ( 0 === $user ) {
+			return call_user_func( $callback );
+		}
+		wp_set_current_user( 0 );
+		try {
+			return call_user_func( $callback );
+		} finally {
+			wp_set_current_user( $user );
+		}
+	}
+
+	/**
 	 * Build the whole twin document: front matter, title, body, site context.
 	 *
 	 * @param WP_Post $post        Post being rendered.

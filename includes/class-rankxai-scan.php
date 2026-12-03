@@ -404,7 +404,13 @@ class RankXAI_Scan {
 			}
 			$permalink = (string) get_permalink( $post );
 			self::insert_self( $post, $permalink );
-			$found = self::extract( RankXAI_Markdown::rendered_content( $post ), $permalink );
+			// The links a visitor sees, not those shown only to whoever runs the check.
+			$html  = RankXAI_Markdown::as_visitor(
+				function () use ( $post ) {
+					return RankXAI_Markdown::rendered_content( $post );
+				}
+			);
+			$found = self::extract( $html, $permalink );
 			foreach ( $found['links'] as $link ) {
 				if ( $edges >= self::MAX_EDGES ) {
 					$state['capped'] = true;
@@ -472,7 +478,11 @@ class RankXAI_Scan {
 				}
 			}
 			foreach ( $sources as $source ) {
-				$html  = function_exists( 'do_blocks' ) ? do_blocks( $source[1] ) : $source[1];
+				$html  = function_exists( 'do_blocks' ) ? RankXAI_Markdown::as_visitor(
+					function () use ( $source ) {
+						return do_blocks( $source[1] );
+					}
+				) : $source[1];
 				$found = self::extract( $html, home_url( '/' ) );
 				foreach ( $found['links'] as $link ) {
 					self::insert_edge( $source[0], 'menu', $link['path'], $link['anchor'] );

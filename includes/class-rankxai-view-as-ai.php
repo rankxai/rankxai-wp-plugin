@@ -379,13 +379,11 @@ class RankXAI_View_As_AI {
 		);
 		$context = RankXAI_Twins::context();
 		// Render logged out, as an assistant would see it.
-		$user = get_current_user_id();
-		wp_set_current_user( 0 );
-		try {
-			$markdown = RankXAI_Markdown::document( $post, '', $context['content'] );
-		} finally {
-			wp_set_current_user( $user );
-		}
+		$markdown = RankXAI_Markdown::as_visitor(
+			function () use ( $post, $context ) {
+				return RankXAI_Markdown::document( $post, '', $context['content'] );
+			}
+		);
 		echo '<pre class="rankxai-pre">' . esc_html( $markdown ) . '</pre>';
 		RankXAI_UI::card_close();
 	}
