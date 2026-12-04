@@ -161,7 +161,7 @@ class RankXAI_Connection {
 			return self::error( 'rankxai_connection_exists', __( 'This site is already connected. To connect it again, click Connect RankX AI in RankX AI › Settings on the site.', 'rankxai' ), 409 );
 		}
 
-		$app  = isset( $body['appUrl'] ) && is_string( $body['appUrl'] ) && 0 === strpos( $body['appUrl'], 'https://' ) && strlen( $body['appUrl'] ) <= 200 ? esc_url_raw( $body['appUrl'] ) : RankXAI_App_Client::APP_ORIGIN;
+		$app  = isset( $body['appUrl'] ) && is_string( $body['appUrl'] ) && ( RankXAI_App_Client::APP_ORIGIN === $body['appUrl'] || 0 === strpos( $body['appUrl'], RankXAI_App_Client::APP_ORIGIN . '/' ) ) && strlen( $body['appUrl'] ) <= 200 ? esc_url_raw( $body['appUrl'] ) : RankXAI_App_Client::APP_ORIGIN;
 		$name = isset( $body['projectName'] ) && is_string( $body['projectName'] ) ? sanitize_text_field( substr( $body['projectName'], 0, 120 ) ) : '';
 		$link = array(
 			'token'         => $token,

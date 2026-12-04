@@ -711,7 +711,8 @@ class RankXAI_Redirects {
 
 		$items = array();
 		foreach ( $rows as $row ) {
-			$uri     = (string) $row['uri'];
+			// The address only: a query string can carry an email or a token.
+			$uri     = (string) strtok( (string) $row['uri'], '?#' );
 			$items[] = array(
 				'path'     => '/' . ltrim( $uri, '/' ),
 				'hits'     => (int) $row['hits'],

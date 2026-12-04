@@ -131,14 +131,14 @@ export const Icon = forwardRef<HTMLSpanElement, IconProps>(function Icon({ type,
     </span>);
 });
 export const Image = forwardRef<HTMLImageElement, ImageProps>(function Image({ src, alt, aspectRatio, objectFit, borderRadius, id }, ref) {
-    return <img ref={ref} id={id} className="rx-image" src={src} alt={alt ?? ''} loading="lazy" style={{ aspectRatio, objectFit, borderRadius: radius(borderRadius) }}/>;
+    return <img ref={ref} id={id} className="rx-image" src={src} alt={alt ?? ''} loading="lazy" referrerPolicy="no-referrer" style={{ aspectRatio, objectFit, borderRadius: radius(borderRadius) }}/>;
 });
 const THUMB_SIZE: Record<string, number> = { 'small-500': 20, 'small-400': 24, 'small-300': 28, 'small-200': 32, 'small-100': 36, small: 40, base: 48, large: 64, 'large-100': 80, 'large-200': 96 };
 export const Thumbnail = forwardRef<HTMLSpanElement, ThumbnailProps>(function Thumbnail({ src, alt, size, id }, ref) {
     const px = THUMB_SIZE[size ?? 'base'] ?? 48;
     return (<span ref={ref} id={id} className={cx('rx-thumbnail', !src && 'rx-thumbnail--empty')} style={{ width: px, height: px }}>
       
-      {src ? <img src={src} alt={alt ?? ''} loading="lazy"/> : null}
+      {src ? <img src={src} alt={alt ?? ''} loading="lazy" referrerPolicy="no-referrer"/> : null}
     </span>);
 });
 export const Spinner = forwardRef<HTMLSpanElement, SpinnerProps>(function Spinner({ accessibilityLabel, size, id }, ref) {

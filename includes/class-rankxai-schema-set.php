@@ -95,7 +95,7 @@ class RankXAI_Schema_Set {
 	}
 
 	/**
-	 * Nodes from the older single document, as a list.
+	 * Nodes from the JSON-LD box (the single document), as a list.
 	 *
 	 * @param int $post_id Post ID.
 	 * @return array<int, array<string, mixed>>

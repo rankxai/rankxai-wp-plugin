@@ -4,7 +4,7 @@ import { MIN_DESCRIPTION_WORDS } from '@/lib/shopify-app/catalogue-copy';
 import { FIX_GUIDE, fixGuideFor, wordCount, type LiveProduct, type ProductSection } from '@/lib/shopify-app/product-detail-core';
 import { PRODUCT_STATE_LABEL, type AiShoppingStatus, type ChannelLine, type GapView, type ProductState } from '@/lib/shopify-app/product-view-core';
 import { api, toastSuccess } from '../api';
-import { toastWrite } from '../reviews';
+import { toastWrite } from '../write-toasts';
 import { usePlan, useStore } from '../subscription-context';
 import { adminLocale, fmtCount, fmtNumber } from '../format';
 import { formatPrice } from '@/lib/shopping/catalogue-display';

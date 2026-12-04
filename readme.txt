@@ -40,7 +40,7 @@ Anything that uses credits shows its price first. With an SEO plugin, search tit
 
 = Source code and build =
 
-The store app runs from `admin-app/build`. Its full source is in `admin-app/src`, and at https://github.com/rankxai/rankxai-wp-plugin. With Node.js 20.19 or later, run `npm ci && npm run build` in `admin-app/src`: `package-lock.json` pins the tools, so the output in `dist/wordpress/assets` matches `admin-app/build/assets` byte for byte, and `admin-app/build/store-app.asset.php` names the entry file and stylesheet from `dist/wordpress/.vite/manifest.json` (its `version` is the first 12 characters of that manifest's SHA-256). The crawler address ranges in `includes/data/crawler-ranges.php` are built from each operator's public list by `build-crawler-ranges.mjs` in the repository.
+The store app runs from `admin-app/build`. Its full source is in `admin-app/src`, and at https://github.com/rankxai/rankxai-wp-plugin. With Node.js 20.19+ or 22.12+, run `npm ci && npm run build` in `admin-app/src`: `package-lock.json` pins the tools, so the output in `dist/wordpress/assets` matches `admin-app/build/assets` byte for byte, and `admin-app/build/store-app.asset.php` names the entry file and stylesheet from `dist/wordpress/.vite/manifest.json` (its `version` is the first 12 characters of that manifest's SHA-256). The crawler address ranges in `includes/data/crawler-ranges.php` are built from each operator's public list by `build-crawler-ranges.mjs` in the repository.
 
 == Installation ==
 
@@ -59,7 +59,7 @@ No. Everything under "Free, with no account" works without one.
 
 You approve it on a screen in wp-admin. That creates a user called "RankX AI" with its own role and an Application Password only RankX AI holds.
 
-It can create, edit and publish posts, pages, media and products and their categories and tags (including status, address and parent, and a product's price and stock), and move them to the trash. It can read redirects and WooCommerce's settings, status and coupons. It cannot change a page's template, trash, unpublish, move or hide from search engines the front page, posts page, privacy policy or store pages, add or remove redirects, change any settings or webhooks, switch this plugin's features on or off, install plugins or themes, manage users, or sign in to wp-admin. The password works only through the REST API and an allow list (posts, pages, products, media, their categories and tags, this plugin's routes, and reading), cannot post unfiltered HTML and cannot delete permanently. Orders, customers, users, reviews and full comments stay off until you allow them in RankX AI › Settings, and are then read only.
+It can create, edit and publish posts, pages, media and products and their categories and tags (including status, address and parent, and a product's price and stock), and move them to the trash. It can read redirects and WooCommerce's settings and status. It cannot change a page's template, trash, unpublish, move or hide from search engines the front page, posts page, privacy policy or store pages, add or remove redirects, change any settings or webhooks, switch this plugin's features on or off, install plugins or themes, manage users, or sign in to wp-admin. The password works only through the REST API and an allow list (posts, pages, products, media, their categories and tags, this plugin's routes, and reading), cannot post unfiltered HTML and cannot delete permanently. Orders, customers, users, reviews and full comments stay off until you allow them in RankX AI › Settings, and are then read only.
 
 **Disconnect** in RankX AI › Settings, or deactivating the plugin, removes the user and its password.
 
@@ -81,8 +81,8 @@ RankX AI: https://rankxai.com · Terms: https://rankxai.com/terms-of-service · 
 * **Images** come from `https://assets.rankxai.com` and, in AI shopping results, from the third-party stores those answers link to, on the Store page only.
 * **Product changes.** When a product is created, updated, trashed, restored or deleted, the plugin sends its ID, what happened and your site's address to `https://app.rankxai.com/api/store-app/wp/product-events` a minute later.
 * **Disconnect**, or deactivating the plugin while connected, tells `https://app.rankxai.com/api/store-app/wp/connection`.
-* **What RankX AI saves on this site**, as approved in your account: search titles, descriptions, link previews, noindex, structured data, llms.txt and agents.md (served only if you switch them on, never in place of your own text) and a business summary for the copies, plus the Overview summary. It is all data; nothing is run as code. ai.txt is written only by you.
-* **What RankX AI reads:** your posts, pages, products and terms; WooCommerce's settings, system status and coupons (the status includes the server environment and the active plugins); and the crawler counts, site checks and redirects this plugin shows. Orders, refunds, customers, the user list, product reviews and full comments only if you allow it in RankX AI › Settings.
+* **What RankX AI saves on this site**, as approved in your account: search titles, descriptions, link previews, noindex, structured data, llms.txt and agents.md, and a business summary for the copies (each used only if you tick it, never in place of your own text), plus the Overview summary. It is all data; nothing is run as code. ai.txt is written only by you.
+* **What RankX AI reads:** your posts, pages, products and terms; WooCommerce's settings and system status (which includes the server environment and the active plugins); and the crawler counts, site checks, redirects and Rank Math 404 log addresses this plugin shows. Orders, refunds, customers, the user list, product reviews and full comments only if you allow it in RankX AI › Settings.
 
 = rankxai.com, only if you click it =
 
@@ -96,7 +96,7 @@ That copy checks `https://github.com/rankxai/rankxai-wp-plugin/releases/latest/d
 
 = Your own site =
 
-Site checks and View as AI fetch your own pages (user agent `RankXAI-SiteCheck`). The plugin sends no analytics, sets no cookies and collects nothing about your visitors.
+Site checks and View as AI fetch your own pages (user agent `RankXAI-SiteCheck`). The plugin sends no analytics, sets no cookies and collects nothing about human visitors.
 
 == Screenshots ==
 

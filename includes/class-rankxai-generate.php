@@ -193,23 +193,16 @@ class RankXAI_Generate {
 	}
 
 	/**
-	 * Public post types worth listing: pages, posts, then any other public type.
+	 * Post types listed: pages, posts and products. Other types (courses, forums, members' areas) only through the filter.
 	 *
 	 * @return WP_Post_Type[]
 	 */
 	private static function listed_post_types() {
 		$ordered = array();
-		foreach ( array( 'page', 'post' ) as $slug ) {
+		foreach ( array( 'page', 'post', 'product' ) as $slug ) {
 			if ( post_type_exists( $slug ) && is_post_type_viewable( $slug ) ) {
 				$ordered[ $slug ] = get_post_type_object( $slug );
 			}
-		}
-		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $slug => $type ) {
-			// Attachments are media, not documents.
-			if ( isset( $ordered[ $slug ] ) || 'attachment' === $slug || ! is_post_type_viewable( $type ) ) {
-				continue;
-			}
-			$ordered[ $slug ] = $type;
 		}
 
 		$types = array_values( array_filter( $ordered ) );
@@ -287,7 +280,7 @@ class RankXAI_Generate {
 		if ( '' !== (string) $post->post_password ) {
 			return false;
 		}
-		if ( RankXAI_Twins::is_noindexed( $post->ID ) || RankXAI_Woo::hides( $post ) ) {
+		if ( RankXAI_Twins::is_noindexed( $post->ID ) || RankXAI_Woo::excluded( $post ) ) {
 			return false;
 		}
 		return '' !== self::permalink( $post );

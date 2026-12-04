@@ -123,7 +123,7 @@ async function served(path) {
   return { status: res.status, body: await res.text(), source: res.headers.get('x-rankxai-document') ?? '' }
 }
 
-const OPTIONS = ['rankxai_documents_local', 'rankxai_document_ai_txt', 'rankxai_document_llms_txt', 'rankxai_document_agents_md', 'rankxai_document_ai_txt_own', 'rankxai_document_llms_txt_own', 'rankxai_document_agents_md_own', 'rankxai_twin_context', 'rankxai_twin_context_own', 'rankxai_twins', 'rankxai_fill', 'rankxai_keep_data', 'rankxai_share_personal_data', 'rankxai_crawlers_enabled']
+const OPTIONS = ['rankxai_use_account_text', 'rankxai_documents_local', 'rankxai_document_ai_txt', 'rankxai_document_llms_txt', 'rankxai_document_agents_md', 'rankxai_document_ai_txt_own', 'rankxai_document_llms_txt_own', 'rankxai_document_agents_md_own', 'rankxai_twin_context', 'rankxai_twin_context_own', 'rankxai_twins', 'rankxai_fill', 'rankxai_keep_data', 'rankxai_share_personal_data', 'rankxai_crawlers_enabled']
 
 async function run() {
   const saved = {}
@@ -169,7 +169,15 @@ async function run() {
     check(restState.ownText === true && restState.serving === false, 'and the connection is told the owner\'s text is served, not its own', JSON.stringify({ ownText: restState.ownText, serving: restState.serving }))
     r = await saveSettings(jar, { 'rankxai_document[llms_txt]': '' })
     doc = await served('/llms.txt')
-    check(doc.body.startsWith(`# Published llms ${MARK}`) && doc.source === 'published', `emptied, the published version is served (${doc.source})`)
+    check(!doc.body.includes(`Published llms ${MARK}`) && doc.source === 'generated', `emptied, the generated copy is served, not the account's version, until the owner chooses it (${doc.source})`)
+    const ask = await page(jar, '/wp-admin/admin.php?page=rankxai-settings')
+    check(ask.html.includes('name="rankxai_use_account[llms_txt]"') && !/name="rankxai_use_account\[llms_txt\]" value="1" checked/.test(ask.html), 'Settings offers an unticked box to use the account’s version')
+    r = await saveSettings(jar, { 'rankxai_use_account[llms_txt]': '1' })
+    doc = await served('/llms.txt')
+    check(doc.body.startsWith(`# Published llms ${MARK}`) && doc.source === 'published', `ticked, the account's version is served (${doc.source})`)
+    r = await saveSettings(jar, { 'rankxai_use_account[llms_txt]': null })
+    doc = await served('/llms.txt')
+    check(!doc.body.includes(`Published llms ${MARK}`), 'unticked again, it is no longer served')
     evalPhp('RankXAI_Documents::delete( "llms_txt" );')
     doc = await served('/llms.txt')
     check(doc.status === 200 && doc.source === 'generated' && !doc.body.includes(MARK), `with neither, the generated copy is served (${doc.source})`)
@@ -189,6 +197,13 @@ async function run() {
     evalPhp(`RankXAI_Twins::save_context( "Published summary ${MARK}" );`)
     const md2 = evalPhp(`delete_transient( "rankxai_md_probe" ); echo RankXAI_Twins::context()["content"];`)
     check(md2.includes(`We make probe mugs. ${MARK}`) && !md2.includes('Published summary'), 'a summary RankX AI publishes does not replace the one written here')
+    r = await saveSettings(jar, { rankxai_twin_context: '' })
+    const md3 = evalPhp('echo RankXAI_Twins::context()["content"];')
+    check(!md3.includes('Published summary'), 'with the box empty, the account’s summary is not used until the owner ticks it')
+    r = await saveSettings(jar, { 'rankxai_use_account[summary]': '1' })
+    const md4 = evalPhp('echo RankXAI_Twins::context()["content"];')
+    check(md4.includes(`Published summary ${MARK}`), 'ticked, the account’s summary is used')
+    r = await saveSettings(jar, { 'rankxai_use_account[summary]': null, rankxai_twin_context: `We make probe mugs. ${MARK}` })
     r = await saveSettings(jar, { rankxai_twin_context: 'y'.repeat(5000) })
     check(r.location.includes('rankxai-too-long=1') && JSON.parse(wp('option', 'get', 'rankxai_twin_context_own', '--format=json')).content.includes(MARK), 'over 4 KB is refused and the saved one stays')
 

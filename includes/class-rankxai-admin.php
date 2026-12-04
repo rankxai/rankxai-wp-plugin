@@ -48,7 +48,7 @@ class RankXAI_Admin {
 	/** User meta: this user hid the "Start here" card. */
 	const META_START_DISMISSED = 'rankxai_start_dismissed';
 
-	/** Top-level menu slug (formerly the Settings page's slug). */
+	/** Top-level menu slug. */
 	const PAGE = 'rankxai';
 
 	/** AI crawlers page. */
@@ -300,6 +300,11 @@ class RankXAI_Admin {
 			$documents[ $slug ] = isset( $_POST['rankxai_generate'][ $slug ] );
 		}
 
+		$use_account = array( 'summary' => isset( $_POST['rankxai_use_account']['summary'] ) );
+		foreach ( RankXAI_Documents::PUBLISHABLE as $slug ) {
+			$use_account[ $slug ] = isset( $_POST['rankxai_use_account'][ $slug ] );
+		}
+
 		$keep_data = isset( $_POST['rankxai_keep_data'] );
 		$personal  = isset( $_POST['rankxai_share_personal_data'] );
 		$fill      = array();
@@ -333,6 +338,7 @@ class RankXAI_Admin {
 		// A submission that chose no post type keeps what is stored.
 		RankXAI_Twins::save_settings( $twins_on, $post_types ? $post_types : null );
 		RankXAI_Generate::save_state( $documents );
+		RankXAI_Documents::save_account_text_choice( $use_account );
 		update_option( 'rankxai_keep_data', $keep_data ? 1 : 0, false );
 		update_option( RankXAI_Access_Scope::OPTION_PERSONAL_DATA, $personal ? 1 : 0, false );
 		RankXAI_Fill::save( $fill );

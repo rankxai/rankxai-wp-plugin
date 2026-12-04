@@ -86,6 +86,24 @@ class RankXAI_Woo {
 	}
 
 	/**
+	 * Whether a post is kept out of public lists and copies: hidden by "Coming soon", or a
+	 * product the store hides from its catalogue and search.
+	 *
+	 * @param WP_Post $post Post.
+	 * @return bool
+	 */
+	public static function excluded( $post ) {
+		if ( self::hides( $post ) ) {
+			return true;
+		}
+		if ( $post instanceof WP_Post && 'product' === $post->post_type && self::active() && function_exists( 'wc_get_product' ) ) {
+			$product = wc_get_product( $post->ID );
+			return $product && ! $product->is_visible();
+		}
+		return false;
+	}
+
+	/**
 	 * Whether WooCommerce marks this post noindex itself.
 	 *
 	 * @param int $post_id Post ID.
@@ -111,7 +129,8 @@ class RankXAI_Woo {
 		}
 		$facts = array();
 
-		$price = self::price_text( $product );
+		// Only a price the store shows a logged-out visitor: a "log in to see prices" setup shows none.
+		$price = '' !== trim( wp_strip_all_tags( (string) $product->get_price_html() ) ) ? self::price_text( $product ) : '';
 		if ( '' !== $price ) {
 			$facts[ __( 'Price', 'rankxai' ) ] = $price;
 		}
@@ -124,7 +143,7 @@ class RankXAI_Woo {
 		if ( isset( $stock[ $status ] ) ) {
 			$facts[ __( 'Availability', 'rankxai' ) ] = $stock[ $status ];
 		}
-		$sku = (string) $product->get_sku();
+		$sku = function_exists( 'wc_product_sku_enabled' ) && wc_product_sku_enabled() ? (string) $product->get_sku() : '';
 		if ( '' !== $sku ) {
 			$facts[ __( 'SKU', 'rankxai' ) ] = $sku;
 		}

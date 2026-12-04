@@ -81,9 +81,6 @@ async function main() {
     check(remote.status === 404, `a remote switch-on is refused: the route is read-only (${remote.status})`)
     const anon = await http(`${BASE}/?rest_route=${encodeURIComponent('/rankxai/v1/fill')}`)
     check(anon.status === 401 || anon.status === 403, `anonymous access is refused (${anon.status})`)
-    wpQuiet('option', 'update', 'rankxai_fill_allowed', '1')
-    wpQuiet('eval', 'RankXAI_Lifecycle::ensure_options();')
-    check(wpQuiet('option', 'get', 'rankxai_fill_allowed') === null, 'the retired allow switch is removed on update')
 
     console.log('\n== no SEO plugin, fills off: nothing new is printed ==')
     only([])

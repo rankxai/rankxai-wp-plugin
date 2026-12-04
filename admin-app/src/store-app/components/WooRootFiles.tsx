@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, toastSuccess } from '../api';
 import { useLoad, type PageError } from '../kit';
 import * as UI from '../ui';
-import { toastWrite } from '../reviews';
+import { toastWrite } from '../write-toasts';
 interface WooAgentFile {
     file: string;
     path: string;
@@ -31,21 +31,21 @@ interface WooAgentFile {
         } | null;
     };
 }
-interface WooAgentFilesInfo {
+interface WooRootFilesInfo {
     host: string;
     canPublish: boolean;
     publishBlockedReason: string | null;
     files: WooAgentFile[];
 }
-export function WooAgentFilesSection({ setError }: {
+export function WooRootFilesSection({ setError }: {
     setError: (e: PageError | null) => void;
 }) {
-    const info = useLoad<WooAgentFilesInfo>('readiness/agent-files');
+    const info = useLoad<WooRootFilesInfo>('readiness/agent-files');
     const d = info.data;
     return (<UI.Section heading="llms.txt and agents.md">
       <UI.Stack gap="small-200">
         <UI.Paragraph>The files AI assistants read to learn what your store is, published at your site’s address by the RankX AI plugin. You can also write them yourself in RankX AI › Settings, with no account.</UI.Paragraph>
-        <UI.Text color="subdued">Google says llms.txt will neither help nor harm a store in Google Search. AI assistants and shopping agents may read it.</UI.Text>
+        <UI.Text color="subdued">AI assistants and shopping agents may read llms.txt. It does not replace your sitemap or robots.txt.</UI.Text>
         {!d && info.loading ? <UI.Text color="subdued">Reading your files…</UI.Text> : null}
         {!d && !info.loading ? <UI.Paragraph>{info.error ?? 'We could not read your files just now.'}</UI.Paragraph> : null}
         {d && !d.canPublish && d.publishBlockedReason ? <UI.Banner tone="info">{d.publishBlockedReason}</UI.Banner> : null}

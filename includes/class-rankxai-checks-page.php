@@ -177,22 +177,22 @@ class RankXAI_Checks_Page {
 	 */
 	private static function edit_links( $ids ) {
 		$links = array();
-		foreach ( array_slice( $ids, 0, 10 ) as $id ) {
+		foreach ( $ids as $id ) {
 			$url     = get_edit_post_link( $id, 'raw' );
 			$title   = get_the_title( $id );
 			$links[] = $url ? '<a href="' . esc_url( $url ) . '">' . esc_html( '' === $title ? '#' . $id : $title ) . '</a>' : esc_html( $title );
 		}
-		$more = count( $ids ) - 10;
-		if ( $more > 0 ) {
-			$links[] = esc_html(
-				sprintf(
-					/* translators: %d: number of pages. */
-					_n( 'and %d more', 'and %d more', $more, 'rankxai' ),
-					$more
-				)
-			);
+		if ( count( $links ) <= 10 ) {
+			return implode( ', ', $links );
 		}
-		return implode( ', ', $links );
+		// Every page is listed; past ten, the rest are folded under a toggle.
+		return implode( ', ', array_slice( $links, 0, 10 ) ) . ' <details class="rankxai-more"><summary>' . esc_html(
+			sprintf(
+				/* translators: %d: number of pages. */
+				_n( 'Show %d more', 'Show %d more', count( $links ) - 10, 'rankxai' ),
+				count( $links ) - 10
+			)
+		) . '</summary>' . implode( ', ', array_slice( $links, 10 ) ) . '</details>';
 	}
 
 	/**

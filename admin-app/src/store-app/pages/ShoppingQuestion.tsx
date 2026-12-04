@@ -3,7 +3,7 @@ import { aiVisibilityHref } from '@/lib/shopify-app/app-routes-core';
 import { formatPrice } from '@/lib/shopping/catalogue-display';
 import { rivalPriceSentence, type RivalPriceRange } from '@/lib/shopping/rival-price-core';
 import { api, toastSuccess } from '../api';
-import { toastWrite } from '../reviews';
+import { toastWrite } from '../write-toasts';
 import { usePlan } from '../subscription-context';
 import { BackLink, ErrorBanner, PagePrimaryAction, PricedButton, act, formatDate, lockSentence, pricedLabel, useLoad, usePagedRows, usePageError, useNoSpend } from '../kit';
 import { adminLocale, fmtNumber } from '../format';

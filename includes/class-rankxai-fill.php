@@ -26,11 +26,6 @@ class RankXAI_Fill {
 	const OPTION_FLUSH = 'rankxai_fill_flush';
 
 	/**
-	 * Retired master switch. Removed when the plugin updates.
-	 */
-	const OPTION_ALLOWED = 'rankxai_fill_allowed';
-
-	/**
 	 * Every feature this plugin can fill.
 	 *
 	 * @return string[]
@@ -144,7 +139,8 @@ class RankXAI_Fill {
 	 * @return bool
 	 */
 	public static function filter_sitemaps( $enabled ) {
-		return self::on( 'sitemap' ) ? true : $enabled;
+		// Never on a site that asks search engines to stay away (Settings → Reading).
+		return self::on( 'sitemap' ) && '0' !== (string) get_option( 'blog_public', '1' ) ? true : $enabled;
 	}
 
 	/**

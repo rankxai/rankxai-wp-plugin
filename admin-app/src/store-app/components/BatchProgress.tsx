@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { APP_PATHS } from '@/lib/shopify-app/app-routes-core';
 import { BATCH_POLL_MS, batchFromStart, batchFromView, batchSummary, canUndoBatch, failedItems, type BatchState, } from '@/lib/shopify-app/batch-progress-core';
 import { api, toastSuccess } from '../api';
-import { askAfterBatch } from '../reviews';
+import { askAfterBatch } from '../write-toasts';
 import { fmtNumber } from '../format';
 import { act, type PageError } from '../kit';
 import * as UI from '../ui';

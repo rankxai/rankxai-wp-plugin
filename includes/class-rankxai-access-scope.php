@@ -33,6 +33,13 @@ class RankXAI_Access_Scope {
 	private static $ours = null;
 
 	/**
+	 * Set while this plugin itself calls another plugin's REST route on the site owner's behalf.
+	 *
+	 * @var string
+	 */
+	private static $internal_route = '';
+
+	/**
 	 * Hook in.
 	 */
 	public static function init() {
@@ -91,6 +98,10 @@ class RankXAI_Access_Scope {
 		if ( null !== $result || ! self::is_connection_request() ) {
 			return $result;
 		}
+		// This plugin's own call to one named route, made from inside a request the allow list already let through.
+		if ( '' !== self::$internal_route && strtolower( '/' . trim( (string) $request->get_route(), '/' ) ) === self::$internal_route ) {
+			return $result;
+		}
 		$reason = self::refusal( $request->get_method(), $request->get_route(), $request );
 		if ( '' === $reason ) {
 			return $result;
@@ -122,6 +133,16 @@ class RankXAI_Access_Scope {
 		}
 		if ( ! $read && preg_match( '#^/wp/v2/[a-z0-9_-]+(/\d+)?$#', $route ) && $request->has_param( 'template' ) && '' !== (string) $request->get_param( 'template' ) ) {
 			return __( 'RankX AI cannot change a page\'s template; that is part of the site\'s design.', 'rankxai' );
+		}
+		if ( ! $read ) {
+			$meta = self::refused_meta_keys( $request );
+			if ( $meta ) {
+				return sprintf(
+					/* translators: %s: comma-separated meta keys. */
+					__( 'RankX AI can only write SEO titles, descriptions and focus keywords as post meta; it cannot write %s. Robots, canonical and redirect settings are not available to it.', 'rankxai' ),
+					implode( ', ', $meta )
+				);
+			}
 		}
 		if ( ! $read && self::touches_site_page( $method, $route, $request ) ) {
 			return __( 'This page is one the site depends on (the front page, posts page, privacy policy or a store page). RankX AI can edit its text but cannot trash it, unpublish it or change its address or parent.', 'rankxai' );
@@ -193,7 +214,7 @@ class RankXAI_Access_Scope {
 			'#^/$#',
 			'#^/(wp/v2|wc/v\d+|rankxai/v1|redirection/v1|wp-abilities/v1)$#',
 			'#^/wp/v2/(types|taxonomies|statuses|search|comments|users|users/me)(/|$)#',
-			'#^/wc/v\d+/(system_status|settings|coupons|orders|refunds|customers)(/|$)#',
+			'#^/wc/v\d+/(system_status|settings|orders|refunds|customers)(/|$)#',
 			'#^/wp-abilities/v1/abilities$#',
 		);
 		foreach ( $patterns as $pattern ) {
@@ -244,6 +265,65 @@ class RankXAI_Access_Scope {
 		 */
 		$allowed = (array) apply_filters( 'rankxai_content_post_types', array( 'post', 'page', 'product', 'attachment' ) );
 		return post_type_exists( $type ) && is_post_type_viewable( $type ) && in_array( $type, $allowed, true ) && ! in_array( $type, self::EXCLUDED_POST_TYPES, true );
+	}
+
+	/**
+	 * Call one REST route on the site from inside this plugin, past the allow list for that route only.
+	 *
+	 * @param WP_REST_Request $request Request to run.
+	 * @return WP_REST_Response
+	 */
+	public static function internal_request( $request ) {
+		self::$internal_route = strtolower( '/' . trim( (string) $request->get_route(), '/' ) );
+		try {
+			return rest_do_request( $request );
+		} finally {
+			self::$internal_route = '';
+		}
+	}
+
+	/**
+	 * The post meta keys the connection may write: the SEO plugins' titles, descriptions, social text and focus keywords.
+	 *
+	 * Never robots, canonical or redirect keys, and never this plugin's own keys, which have their own routes and checks.
+	 *
+	 * @return string[]
+	 */
+	public static function writable_meta_keys() {
+		$keys = array( '_yoast_wpseo_focuskw', 'rank_math_focus_keyword', '_seopress_analysis_target_kw' );
+		foreach ( RankXAI_SEO_Registry::storage() as $fields ) {
+			foreach ( array( 'title', 'description', 'og_title', 'og_description', 'twitter_title', 'twitter_description' ) as $field ) {
+				if ( isset( $fields[ $field ] ) ) {
+					$keys[] = $fields[ $field ];
+				}
+			}
+		}
+		return array_values( array_unique( $keys ) );
+	}
+
+	/**
+	 * Meta keys in a write that the connection may not set: `meta` on WordPress routes, `meta_data` on WooCommerce's.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return string[]
+	 */
+	private static function refused_meta_keys( $request ) {
+		$keys = array();
+		$meta = $request->get_param( 'meta' );
+		if ( is_array( $meta ) ) {
+			$keys = array_merge( $keys, array_map( 'strval', array_keys( $meta ) ) );
+		} elseif ( null !== $meta && '' !== $meta ) {
+			$keys[] = 'meta';
+		}
+		$rows = $request->get_param( 'meta_data' );
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $row ) {
+				$keys[] = is_array( $row ) && isset( $row['key'] ) && is_scalar( $row['key'] ) ? (string) $row['key'] : 'meta_data';
+			}
+		} elseif ( null !== $rows && '' !== $rows ) {
+			$keys[] = 'meta_data';
+		}
+		return array_values( array_unique( array_diff( $keys, self::writable_meta_keys() ) ) );
 	}
 
 	/**

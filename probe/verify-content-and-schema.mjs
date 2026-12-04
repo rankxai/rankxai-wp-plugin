@@ -502,9 +502,9 @@ async function run() {
   // `is_post_publicly_viewable()` rather than the status.
   const hiddenType = await createPost({ title: `Hidden type ${MARK}`, content: 'x', status: 'publish' }, ADMIN, 'rankxai_hidden')
   const hiddenSchema = await json(`/rankxai/v1/schema/${hiddenType.id}`, { method: 'PUT', body: JSON.stringify({ content: GRAPH }) })
-  hiddenSchema.json?.stored === true && hiddenSchema.json?.willRender === false
-    ? ok('SCHEMA — a PUBLISHED post of a non-public type reports willRender: false')
-    : bad(`SCHEMA — a non-public type reported stored=${hiddenSchema.json?.stored} willRender=${hiddenSchema.json?.willRender}`)
+  hiddenSchema.status === 403
+    ? ok('SCHEMA — a post of a non-public type is refused: the connection writes only types visitors can see')
+    : bad(`SCHEMA — a non-public type answered ${hiddenSchema.status} stored=${hiddenSchema.json?.stored}`)
 
   const lockedPage = await page(locked.link)
   !ldJsonBlocks(lockedPage.html).some((b) => parsesTo(b, GRAPH))

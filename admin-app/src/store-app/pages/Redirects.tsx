@@ -2,7 +2,7 @@ import { useStore } from '../subscription-context';
 import { useRef, useState } from 'react';
 import { readRedirectsCsv, redirectsToCsv, type CsvReadResult } from '@/lib/shopify-app/redirect-csv-core';
 import { api, toastSuccess } from '../api';
-import { toastWrite } from '../reviews';
+import { toastWrite } from '../write-toasts';
 import { fmtCount, fmtDate, fmtNumber } from '../format';
 import { ErrorBanner, act, useLoad, type PageError } from '../kit';
 import { BatchProgress, useBatch } from '../components/BatchProgress';

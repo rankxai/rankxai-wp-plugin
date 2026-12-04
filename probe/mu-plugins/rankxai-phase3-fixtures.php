@@ -11,6 +11,16 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// The connection writes posts, pages, products and media only; a site owner adds a type here.
+add_filter(
+	'rankxai_content_post_types',
+	function ( $types ) {
+		$types[] = 'rankxai_norev';
+		$types[] = 'rankxai_hidden';
+		return $types;
+	}
+);
+
 add_action(
 	'init',
 	function () {

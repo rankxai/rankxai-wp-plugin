@@ -81,6 +81,11 @@ async function setTwins(patch) {
   if (patch.context !== undefined) {
     const put = await apiJson('/rankxai/v1/twins', { method: 'PUT', body: JSON.stringify({ context: patch.context }) })
     if (put.status !== 200) return put
+    // The site owner's tick in Settings: use the summary published from the RankX AI account.
+    const { summary: _s, ...rest } = (await wpOption('rankxai_use_account_text')) ?? {}
+    const next = patch.context ? { ...rest, summary: true } : rest
+    if (Object.keys(next).length) await wpCapture(['option', 'update', 'rankxai_use_account_text', JSON.stringify(next), '--format=json'])
+    else await wpExec(['option', 'delete', 'rankxai_use_account_text'])
   }
   return apiJson('/rankxai/v1/twins')
 }
@@ -184,6 +189,12 @@ async function run() {
     : bad(`OFF — /agents.md answered ${docNotOn.status} while switched off`)
   const docsBefore = await wpOption('rankxai_documents_local')
   await wpExec(['option', 'update', 'rankxai_documents_local', '{"llms_txt":false,"agents_md":true,"ai_txt":false}', '--format=json'])
+  const useBefore = await wpOption('rankxai_use_account_text')
+  const docNotChosen = await raw('/agents.md')
+  !has(/This is the stored document/, docNotChosen.body)
+    ? ok('OFF — switched on but the account version not chosen, the stored document is not served')
+    : bad('OFF — the account version was served without the owner choosing it')
+  await wpExec(['option', 'update', 'rankxai_use_account_text', JSON.stringify({ ...(useBefore ?? {}), agents_md: true }), '--format=json'])
   const docOff = await raw('/agents.md')
   has(/This is the stored document/, docOff.body) && docOff.source === 'virtual-route'
     ? ok('OFF — switched on, /agents.md serves the stored document')
@@ -214,6 +225,11 @@ async function run() {
     ? ok('ON — /agents.md STILL serves the stored document, not a twin of the page slugged "agents"')
     : bad(`ON — /agents.md was taken over: source=${docOn.source} body=${docOn.body.slice(0, 60)}`)
   // The document switch goes back to what the rig had.
+  {
+    const { agents_md: _a, ...rest } = (await wpOption('rankxai_use_account_text')) ?? {}
+    if (Object.keys(rest).length) await wpExec(['option', 'update', 'rankxai_use_account_text', JSON.stringify(rest), '--format=json'])
+    else await wpExec(['option', 'delete', 'rankxai_use_account_text'])
+  }
   if (docsBefore === null) await wpExec(['option', 'delete', 'rankxai_documents_local'])
   else await wpExec(['option', 'update', 'rankxai_documents_local', JSON.stringify(docsBefore), '--format=json'])
 
@@ -407,6 +423,26 @@ async function run() {
     ? ok('VIEWER — the signed-in user is restored after the copy is built')
     : bad(`VIEWER — after building the copy the current user is ${viewerUser}`)
   await wpCapture(['post', 'delete', viewerId, '--force'])
+
+  // A product the store hides from its catalogue gets no copy and is not listed.
+  const hiddenId = (await wpCapture([
+    'post', 'create', '--post_type=product', '--post_title=Hidden probe product', '--post_name=rankxai-hidden-probe',
+    '--post_status=publish', '--post_content=<p>Hidden probe.</p>', '--porcelain',
+  ])).trim()
+  await wpCapture(['post', 'term', 'set', hiddenId, 'product_visibility', 'exclude-from-catalog', 'exclude-from-search'])
+  const hiddenPath = new URL(await wpCapture(['eval', `echo get_permalink(${hiddenId});`])).pathname.replace(/\/$/, '')
+  const hiddenMd = await raw(`${hiddenPath}.md`)
+  const mapNow = await raw('/sitemap-md.xml')
+  hiddenMd.status === 404 && !mapNow.body.includes('rankxai-hidden-probe')
+    ? ok('HIDDEN — a product hidden from the catalogue has no copy and is not in the index of copies')
+    : bad(`HIDDEN — the hidden product answered ${hiddenMd.status}, listed: ${mapNow.body.includes('rankxai-hidden-probe')}`)
+  await wpCapture(['post', 'term', 'set', hiddenId, 'product_visibility', 'exclude-from-search'])
+  await wpCapture(['post', 'term', 'remove', hiddenId, 'product_visibility', 'exclude-from-search'])
+  const shownMd = await raw(`${hiddenPath}.md`)
+  shownMd.status === 200
+    ? ok('HIDDEN — CONTROL: the same product, shown in the catalogue again, gets its copy')
+    : bad(`HIDDEN — CONTROL: the visible product answered ${shownMd.status}, so the check above proves nothing`)
+  await wpCapture(['post', 'delete', hiddenId, '--force'])
 
   await setTwins({ enabled: false, context: '' })
   await apiJson('/rankxai/v1/documents/agents_md', { method: 'DELETE' })

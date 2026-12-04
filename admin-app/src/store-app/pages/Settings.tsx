@@ -305,6 +305,7 @@ function PreferencesSection({ prefs, setError }: {
     }>;
     setError: (e: PageError | null) => void;
 }) {
+    const { platform } = useStore();
     const [busy, setBusy] = useState(false);
     const p = prefs.data?.preferences;
     async function change(patch: Partial<Preferences>, done: string) {
@@ -318,12 +319,13 @@ function PreferencesSection({ prefs, setError }: {
     }
     if (!p)
         return null;
-    return (<UI.Section heading="Automatic changes and emails">
+    const automatic = platform === 'shopify';
+    return (<UI.Section heading={automatic ? 'Automatic changes and emails' : 'Emails'}>
       <UI.Stack gap="base">
         <AutoRedirectSetting on={p.autoRedirectDeleted} disabled={busy} save={(patch, done) => void change(patch, done)}/>
-        <UI.Text color="subdued">
-          Every automatic change is listed in <UI.Link href={APP_PATHS.changes}>Changes</UI.Link>.
-        </UI.Text>
+        {automatic ? (<UI.Text color="subdued">
+            Every automatic change is listed in <UI.Link href={APP_PATHS.changes}>Changes</UI.Link>.
+          </UI.Text>) : null}
         <UI.Checkbox label="Send me a weekly summary" details="Once a week: how many products AI shopping can show, what changed, and what to fix next." checked={p.weeklyEmail || undefined} disabled={busy || undefined} onChange={(e) => void change({ weeklyEmail: e.currentTarget.checked }, e.currentTarget.checked ? 'Weekly summary switched on' : 'Weekly summary switched off')}/>
       </UI.Stack>
     </UI.Section>);

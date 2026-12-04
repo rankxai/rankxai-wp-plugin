@@ -5,7 +5,7 @@ import { BULK_SELECT_MAX, bulkGate, bulkable, fixModeFor, matchesQuery, type Fix
 import { issueHref, storeSettingLink } from '@/lib/shopify-app/product-issues-core';
 import type { BatchState } from '@/lib/shopify-app/batch-progress-core';
 import { api, toastSuccess } from '../api';
-import { toastWrite } from '../reviews';
+import { toastWrite } from '../write-toasts';
 import { useStore } from '../subscription-context';
 import { adminLocale, fmtCount, fmtDate, fmtNumber } from '../format';
 import { AdminButton, AdminLink, act, useLoad, type Load, type PageError } from '../kit';

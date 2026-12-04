@@ -35,10 +35,42 @@ class RankXAI_Lifecycle {
 	}
 
 	/**
-	 * The plugin was deactivated: disconnect, and leave nothing scheduled.
+	 * The plugin was deactivated: disconnect, and leave nothing scheduled, on every site when network-deactivated.
+	 *
+	 * @param bool $network_wide Whether it was deactivated for the whole network.
 	 */
-	public static function deactivate() {
+	public static function deactivate( $network_wide = false ) {
+		if ( ! is_multisite() || ! $network_wide ) {
+			self::deactivate_site();
+			return;
+		}
+		$batch  = 100;
+		$offset = 0;
+		do {
+			$site_ids = get_sites(
+				array(
+					'fields'                 => 'ids',
+					'number'                 => $batch,
+					'offset'                 => $offset,
+					'update_site_meta_cache' => false,
+				)
+			);
+			foreach ( $site_ids as $site_id ) {
+				switch_to_blog( $site_id );
+				self::deactivate_site();
+				restore_current_blog();
+			}
+			$found   = count( $site_ids );
+			$offset += $batch;
+		} while ( $found === $batch );
+	}
+
+	/**
+	 * Disconnect this site, remove the RankX AI role, and unschedule its events.
+	 */
+	private static function deactivate_site() {
 		RankXAI_Connection::on_deactivate();
+		remove_role( RankXAI_Connector::ROLE );
 		RankXAI_Scan::on_deactivate();
 		// Every event of each hook, including those scheduled with arguments.
 		foreach ( self::CRON_HOOKS as $hook ) {
@@ -51,10 +83,7 @@ class RankXAI_Lifecycle {
 	 */
 	public static function ensure_options() {
 		$autoloaded = wp_load_alloptions();
-		if ( array_key_exists( RankXAI_Fill::OPTION_ALLOWED, $autoloaded ) ) {
-			delete_option( RankXAI_Fill::OPTION_ALLOWED );
-		}
-		$defaults = array(
+		$defaults   = array(
 			RankXAI_Twins::OPTION_SETTINGS   => array(),
 			RankXAI_Fill::OPTION             => array( 'features' => array() ),
 			RankXAI_Fill::OPTION_FLUSH       => 0,

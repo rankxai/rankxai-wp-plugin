@@ -478,7 +478,7 @@ class RankXAI_Schema_Providers {
 		$request->set_param( 'objectID', (int) $post_id );
 		$request->set_param( 'schemas', array( $key => wp_slash( $schema ) ) );
 
-		$response = rest_do_request( $request );
+		$response = RankXAI_Access_Scope::internal_request( $request );
 		if ( $response->is_error() ) {
 			$error = $response->as_error();
 			return new WP_Error( 'rankxai_provider_refused', $error->get_error_message(), array( 'status' => 409 ) );

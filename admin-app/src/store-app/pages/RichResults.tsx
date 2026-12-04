@@ -3,7 +3,7 @@ import { fmtDateTime } from '../format';
 import { ErrorBanner, useLoad, type PageError } from '../kit';
 import { SkeletonSection } from '../components/Status';
 import { AgentFilesSection, StructuredDataSection } from '../shopify-views/StoreFiles';
-import { WooAgentFilesSection } from '../components/WooAgentFiles';
+import { WooRootFilesSection } from '../components/WooRootFiles';
 import { useStore } from '../subscription-context';
 import * as UI from '../ui';
 type State = 'pass' | 'warn' | 'fail';
@@ -95,6 +95,6 @@ export function RichResults({ setError }: {
         </UI.Section>)}
       
       {themeEmbed ? <StructuredDataSection /> : null}
-      {publishedFiles ? <WooAgentFilesSection setError={setError}/> : <AgentFilesSection passwordProtected={d?.passwordProtected === true}/>}
+      {publishedFiles ? <WooRootFilesSection setError={setError}/> : <AgentFilesSection passwordProtected={d?.passwordProtected === true}/>}
     </UI.Stack>);
 }

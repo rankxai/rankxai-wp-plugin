@@ -3,7 +3,7 @@ import { APP_PATHS, searchHref } from '@/lib/shopify-app/app-routes-core';
 import { bulkGate } from '@/lib/shopify-app/fix-index-core';
 import { lengthState } from '@/lib/shopify-app/template-edit-core';
 import { api, toastSuccess } from '../api';
-import { toastWrite } from '../reviews';
+import { toastWrite } from '../write-toasts';
 import { usePlan, useStore } from '../subscription-context';
 import { fmtCount, fmtNumber } from '../format';
 import { AdminLink, ErrorBanner, PricedButton, act, fieldError, usePageError, type Load, type PageError } from '../kit';

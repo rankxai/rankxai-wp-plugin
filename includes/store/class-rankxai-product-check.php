@@ -17,9 +17,6 @@ class RankXAI_Product_Check {
 	/** The result, one entry per product. Not autoloaded. */
 	const OPTION = 'rankxai_product_check_state';
 
-	/** The result as stored before every product was checked. */
-	const OLD_TRANSIENT = 'rankxai_product_check';
-
 	/** Continues a check in the background. */
 	const HOOK = 'rankxai_product_check_batch';
 
@@ -132,7 +129,6 @@ class RankXAI_Product_Check {
 	 * Start a check of every product from the beginning.
 	 */
 	private static function restart() {
-		delete_transient( self::OLD_TRANSIENT );
 		self::save(
 			array(
 				'masks'  => array(),

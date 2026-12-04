@@ -54,8 +54,10 @@ class RankXAI_Twins {
 	public static function init() {
 		// Before WordPress parses the request.
 		add_action( 'plugins_loaded', array( __CLASS__, 'intercept' ), 0 );
-		// Ahead of `redirect_canonical` and the template loader.
-		add_action( 'template_redirect', array( __CLASS__, 'handle_request' ), 0 );
+		// Keep `redirect_canonical` off a copy's address; serve after other plugins' access checks
+		// (membership, maintenance, age gates), which run at the default priority, and before the template loader.
+		add_action( 'template_redirect', array( __CLASS__, 'hold_canonical_redirect' ), 0 );
+		add_action( 'template_redirect', array( __CLASS__, 'handle_request' ), 99 );
 		// Not `send_headers`: the queried post is not known there yet.
 		add_action( 'template_redirect', array( __CLASS__, 'advertise' ), 1 );
 		add_action( 'wp_head', array( __CLASS__, 'head_link' ), 2 );
@@ -142,7 +144,11 @@ class RankXAI_Twins {
 	 */
 	public static function context() {
 		$own = self::own_context();
-		return '' !== trim( $own['content'] ) ? $own : self::published_context();
+		if ( '' !== trim( $own['content'] ) ) {
+			return $own;
+		}
+		// The summary from the RankX AI account is used only when the site owner ticks the box for it.
+		return RankXAI_Documents::uses_account_text( 'summary' ) ? self::published_context() : $own;
 	}
 
 	/**
@@ -362,6 +368,17 @@ class RankXAI_Twins {
 	 *
 	 * @return void
 	 */
+	public static function hold_canonical_redirect() {
+		if ( in_array( self::$mode, array( 'sitemap', 'twin', 'twin_hint' ), true ) ) {
+			add_filter( 'redirect_canonical', '__return_false', 99 );
+		}
+	}
+
+	/**
+	 * Serve a copy, the copies' sitemap, or a 404, for this request.
+	 *
+	 * @return void
+	 */
 	public static function handle_request() {
 		if ( 'sitemap' === self::$mode ) {
 			if ( self::is_enabled() ) {
@@ -523,9 +540,6 @@ class RankXAI_Twins {
 		self::prevent_page_cache();
 
 		if ( ! headers_sent() ) {
-			// Drop any X-Robots-Tag another plugin queued; ours is the only one.
-			header_remove( 'X-Robots-Tag' );
-
 			status_header( 200 );
 			header( 'Content-Type: text/markdown; charset=utf-8', true );
 			header( 'Vary: Accept', true );
@@ -533,7 +547,8 @@ class RankXAI_Twins {
 			header( 'X-RankXAI-Source: markdown-twin', true );
 
 			if ( $is_md_url ) {
-				// `noindex` stops indexing, not fetching. No canonical, by design.
+				// `noindex` stops indexing, not fetching. No canonical, by design. Ours replaces any other on this address.
+				header_remove( 'X-Robots-Tag' );
 				header( 'X-Robots-Tag: noindex, follow', true );
 				header( 'Link: <' . esc_url_raw( get_permalink( $post ) ) . '>; rel="alternate"; type="text/html"', true );
 			}
@@ -570,11 +585,10 @@ class RankXAI_Twins {
 	}
 
 	/**
-	 * Build (and cache) the twin for a post.
+	 * Build the copy of a post for this request.
 	 *
-	 * Always built as a logged-out visitor, whoever asks, so the cached copy holds
-	 * only what the public page shows. Editing the post or the context block
-	 * changes the cache key.
+	 * Built as a logged-out visitor, whoever asks, and never stored: a block or shortcode can
+	 * vary by visitor, so a copy made for one request is never handed to another.
 	 *
 	 * @param WP_Post $post Post.
 	 * @return string
@@ -582,47 +596,9 @@ class RankXAI_Twins {
 	public static function markdown_for( $post ) {
 		return RankXAI_Markdown::as_visitor(
 			function () use ( $post ) {
-				return self::build_markdown( $post );
+				return RankXAI_Markdown::document( $post, self::description_for( $post ), self::context()['content'] );
 			}
 		);
-	}
-
-	/**
-	 * Build (and cache) the twin for a post, in the current user's context.
-	 *
-	 * Only called through markdown_for(), which runs it as a logged-out visitor.
-	 *
-	 * @param WP_Post $post Post.
-	 * @return string
-	 */
-	private static function build_markdown( $post ) {
-		$context = self::context();
-		// Price and stock change without a post edit, so product facts are in the key.
-		$key = 'rankxai_md_' . $post->ID . '_' . md5(
-			(string) $post->post_modified_gmt . '|' . get_permalink( $post ) . '|' . $context['updated'] . '|' . RANKXAI_VERSION . '|' . wp_json_encode( RankXAI_Woo::product_facts( $post ) )
-		);
-
-		/**
-		 * Filters how long a rendered twin stays cached. Return 0 to disable.
-		 *
-		 * @param int $ttl Seconds.
-		 */
-		$ttl = (int) apply_filters( 'rankxai_twin_cache_ttl', DAY_IN_SECONDS );
-
-		if ( $ttl > 0 ) {
-			$cached = get_transient( $key );
-			if ( is_string( $cached ) && '' !== $cached ) {
-				return $cached;
-			}
-		}
-
-		$markdown = RankXAI_Markdown::document( $post, self::description_for( $post ), $context['content'] );
-
-		if ( $ttl > 0 ) {
-			set_transient( $key, $markdown, $ttl );
-		}
-
-		return $markdown;
 	}
 
 	/**
@@ -712,8 +688,8 @@ class RankXAI_Twins {
 			return false;
 		}
 
-		// Hidden by WooCommerce's "Coming soon".
-		if ( RankXAI_Woo::hides( $post ) ) {
+		// Hidden by WooCommerce's "Coming soon", or a product hidden from the catalogue.
+		if ( RankXAI_Woo::excluded( $post ) ) {
 			return false;
 		}
 

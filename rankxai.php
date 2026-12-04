@@ -113,7 +113,7 @@ add_action(
 	}
 );
 
-// The plugin touches no orders, cart or checkout.
+// This plugin's code changes no orders, cart or checkout.
 add_action(
 	'before_woocommerce_init',
 	function () {

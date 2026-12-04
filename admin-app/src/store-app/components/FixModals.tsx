@@ -2,7 +2,7 @@ import { useStore } from '../subscription-context';
 import { useEffect, useId, useState } from 'react';
 import { APP_PATHS } from '@/lib/shopify-app/app-routes-core';
 import { api, toastSuccess } from '../api';
-import { toastWrite } from '../reviews';
+import { toastWrite } from '../write-toasts';
 import { fmtCount } from '../format';
 import { AdminLink, ErrorBanner, act, useLoad, usePageError, type PageError } from '../kit';
 import { StatusBadge } from './Status';

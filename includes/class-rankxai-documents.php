@@ -45,6 +45,9 @@ class RankXAI_Documents {
 	 */
 	const MAX_BYTES = 524288;
 
+	/** Which texts published from a RankX AI account the site owner chose to use: document slugs and `summary`. */
+	const OPTION_USE_ACCOUNT = 'rankxai_use_account_text';
+
 	/**
 	 * Documents RankX AI may publish. ai.txt says which AI crawlers may use the site, so only the site owner writes it.
 	 */
@@ -215,7 +218,9 @@ class RankXAI_Documents {
 			);
 		}
 
-		$stored = in_array( $slug, self::PUBLISHABLE, true ) ? self::get( $slug ) : null;
+		// A version published from the RankX AI account: only when the owner ticked "use it", and, like a
+		// generated copy, never on a site that discourages search engines or is in "Coming soon".
+		$stored = in_array( $slug, self::PUBLISHABLE, true ) && self::uses_account_text( $slug ) && ! RankXAI_Generate::site_discourages_indexing() && 'site' !== RankXAI_Woo::coming_soon() ? self::get( $slug ) : null;
 		if ( null !== $stored && '' !== $stored['content'] ) {
 			return array(
 				'content' => $stored['content'],
@@ -234,6 +239,32 @@ class RankXAI_Documents {
 		}
 
 		return $none;
+	}
+
+	/**
+	 * Whether the site owner chose to use a text published from their RankX AI account.
+	 *
+	 * @param string $key Document slug, or `summary` for the business summary on markdown copies.
+	 * @return bool
+	 */
+	public static function uses_account_text( $key ) {
+		$chosen = get_option( self::OPTION_USE_ACCOUNT, array() );
+		return is_array( $chosen ) && ! empty( $chosen[ $key ] );
+	}
+
+	/**
+	 * Store which account-published texts the site owner chose to use.
+	 *
+	 * @param array<string, bool> $chosen Key to yes/no.
+	 * @return void
+	 */
+	public static function save_account_text_choice( $chosen ) {
+		$keys = array_merge( self::PUBLISHABLE, array( 'summary' ) );
+		$out  = array();
+		foreach ( $keys as $key ) {
+			$out[ $key ] = ! empty( $chosen[ $key ] );
+		}
+		update_option( self::OPTION_USE_ACCOUNT, $out, false );
 	}
 
 	/**

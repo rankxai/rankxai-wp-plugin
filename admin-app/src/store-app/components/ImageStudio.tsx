@@ -5,7 +5,7 @@ import { APP_PATHS, productHref } from '@/lib/shopify-app/app-routes-core';
 import type { BlogImageOptions } from '@/lib/shopify-app/blog-image-choices';
 import { api, toastSuccess } from '../api';
 import { ErrorBanner, PricedButton, act, fieldError, formatDate, useLoad, usePageError, type LockInfo } from '../kit';
-import { toastWrite } from '../reviews';
+import { toastWrite } from '../write-toasts';
 import { useModal } from './FixModals';
 import studioSample from '../assets/studio/studio.webp';
 import onModelSample from '../assets/studio/on_model.webp';

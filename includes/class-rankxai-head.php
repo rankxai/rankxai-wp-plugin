@@ -23,6 +23,8 @@ class RankXAI_Head {
 	public static function init() {
 		add_filter( 'pre_get_document_title', array( __CLASS__, 'filter_title' ), 99999 );
 		add_action( 'wp_head', array( __CLASS__, 'print_tags' ), 1 );
+		// Core prints the canonical on singular views; give it ours so there is only one.
+		add_filter( 'get_canonical_url', array( __CLASS__, 'filter_canonical' ), 10, 2 );
 	}
 
 	/**
@@ -49,6 +51,21 @@ class RankXAI_Head {
 			return array();
 		}
 		return RankXAI_SEO::get_own( $post_id );
+	}
+
+	/**
+	 * The canonical address stored for a post, for core's own canonical tag.
+	 *
+	 * @param string  $url  Incoming canonical address.
+	 * @param WP_Post $post Post.
+	 * @return string
+	 */
+	public static function filter_canonical( $url, $post ) {
+		if ( is_admin() || ! $post instanceof WP_Post || ! RankXAI_Detect::may_own_head() ) {
+			return $url;
+		}
+		$values = RankXAI_SEO::get_own( $post->ID );
+		return isset( $values['canonical'] ) && '' !== $values['canonical'] ? $values['canonical'] : $url;
 	}
 
 	/**
@@ -133,7 +150,8 @@ class RankXAI_Head {
 		if ( '' !== $description ) {
 			$tags[] = sprintf( '<meta name="description" content="%s" />', esc_attr( $description ) );
 		}
-		if ( isset( $values['canonical'] ) ) {
+		// Singular views get theirs through core's own tag (filter_canonical), so it is printed once.
+		if ( isset( $values['canonical'] ) && ! is_singular() ) {
 			$tags[] = sprintf( '<link rel="canonical" href="%s" />', esc_url( $values['canonical'] ) );
 		}
 

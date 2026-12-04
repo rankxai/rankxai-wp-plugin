@@ -71,8 +71,8 @@ class RankXAI_Summary {
 			$paths[] = $path;
 		}
 		$app = isset( $input['appUrl'] ) ? $input['appUrl'] : '';
-		if ( ! is_string( $app ) || 0 !== strpos( $app, 'https://' ) || strlen( $app ) > 200 ) {
-			return self::error( 'appUrl must be an https address' );
+		if ( ! is_string( $app ) || strlen( $app ) > 200 || ( RankXAI_App_Client::APP_ORIGIN !== $app && 0 !== strpos( $app, RankXAI_App_Client::APP_ORIGIN . '/' ) ) ) {
+			return self::error( 'appUrl must be an address on ' . RankXAI_App_Client::APP_ORIGIN );
 		}
 
 		$summary = array(

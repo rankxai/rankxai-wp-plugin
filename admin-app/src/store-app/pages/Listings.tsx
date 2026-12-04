@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { APP_PATHS, searchHref } from '@/lib/shopify-app/app-routes-core';
 import { snippetFor, widthNote, type Device, type Fitted } from '@/lib/shopify-app/serp-preview-core';
 import { api, toastSuccess } from '../api';
-import { toastWrite } from '../reviews';
+import { toastWrite } from '../write-toasts';
 import { usePlan, useStore } from '../subscription-context';
 import { fmtDateTime, fmtNumber } from '../format';
 import { ErrorBanner, GoButton, PricedButton, act, creditsLabel, fieldError, useLoad, usePageError, type PageError } from '../kit';

@@ -185,7 +185,24 @@ class RankXAI_Connector {
 		}
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		$owner = self::owner_id();
-		return (bool) wp_delete_user( $id, $owner > 0 && $owner !== $id ? $owner : null );
+		if ( $owner <= 0 || $owner === $id ) {
+			// No administrator to give its posts to: keep the posts, take away the role and the password.
+			$user = get_userdata( $id );
+			if ( $user ) {
+				$user->set_role( '' );
+				if ( class_exists( 'WP_Application_Passwords' ) ) {
+					WP_Application_Passwords::delete_all_application_passwords( $id );
+				}
+			}
+			return false;
+		}
+		$removed = (bool) wp_delete_user( $id, $owner );
+		// On a network that only removes the user from this site; remove it entirely when no other site has it.
+		if ( $removed && is_multisite() && ! get_blogs_of_user( $id ) ) {
+			require_once ABSPATH . 'wp-admin/includes/ms.php';
+			wpmu_delete_user( $id );
+		}
+		return $removed;
 	}
 
 	/**
@@ -201,9 +218,9 @@ class RankXAI_Connector {
 		}
 		$admins = get_users(
 			array(
-				'role'   => 'administrator',
-				'number' => 1,
-				'fields' => 'ID',
+				'capability' => 'manage_options',
+				'number'     => 1,
+				'fields'     => 'ID',
 			)
 		);
 		return $admins ? (int) $admins[0] : 0;
@@ -303,7 +320,7 @@ class RankXAI_Connector {
 		echo '<li>' . esc_html__( 'set a page\'s search title, description, link previews and noindex, in your SEO plugin\'s fields when you have one, and its structured data', 'rankxai' ) . '</li>';
 		echo '<li>' . esc_html__( 'publish llms.txt and agents.md text and a business summary for the markdown copies (served only if you switch them on, and never in place of text you wrote)', 'rankxai' ) . '</li>';
 		echo '<li>' . esc_html__( 'save the summary shown on the RankX AI Overview page, and its own connection token', 'rankxai' ) . '</li>';
-		echo '<li>' . esc_html__( 'read WooCommerce settings, status and coupons, the AI crawler counts, the site check results and the list of redirects (only you add or remove redirects, here in wp-admin)', 'rankxai' ) . '</li></ul>';
+		echo '<li>' . esc_html__( 'read WooCommerce settings and status, the AI crawler counts, the site check results and the list of redirects (only you add or remove redirects, here in wp-admin)', 'rankxai' ) . '</li></ul>';
 		echo '<p><strong>' . esc_html__( 'It cannot:', 'rankxai' ) . '</strong></p><ul class="ul-disc">';
 		echo '<li>' . esc_html__( 'install, change or remove plugins or themes', 'rankxai' ) . '</li>';
 		echo '<li>' . esc_html__( 'add, change or remove users', 'rankxai' ) . '</li>';

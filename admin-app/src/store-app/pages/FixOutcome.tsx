@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatDate, useLoad } from '../kit';
 import { fmtNumber } from '../format';
 import { StatusBadge } from '../components/Status';
-import { askAfterOutcome } from '../reviews';
+import { askAfterOutcome } from '../write-toasts';
 import * as UI from '../ui';
 interface Cell {
     k: number;

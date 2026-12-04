@@ -191,7 +191,7 @@ class RankXAI_Pages {
 				'subtitle'   => __( 'What AI shopping answers need from your products, checked on this site.', 'rankxai' ),
 				'hero'       => true,
 				'link'       => $store_url,
-				'link_label' => $connected ? __( 'Open the Store', 'rankxai' ) : __( 'See the full product check', 'rankxai' ),
+				'link_label' => $connected ? __( 'Open the Store', 'rankxai' ) : __( 'See every product', 'rankxai' ),
 			)
 		);
 		RankXAI_UI::analysis( RankXAI_Product_Check::headline( $result ) );
@@ -354,7 +354,10 @@ class RankXAI_Pages {
 			)
 		) . '</p>';
 		if ( '' !== trim( $published['content'] ) ) {
-			echo '<p class="rankxai-field__hint">' . esc_html( '' === trim( $context['content'] ) ? __( 'A summary published from your RankX AI account is used while this is empty.', 'rankxai' ) : __( 'A summary published from your RankX AI account is held here, but yours above is used instead.', 'rankxai' ) ) . '</p>';
+			echo '<label class="rankxai-check"><input type="checkbox" name="rankxai_use_account[summary]" value="1" ' . checked( RankXAI_Documents::uses_account_text( 'summary' ), true, false ) . ' /> <span>' . esc_html__( 'While the box above is empty, use the summary published from my RankX AI account', 'rankxai' ) . '</span></label>';
+			echo '<p class="rankxai-field__hint">' . esc_html__( 'Off unless you tick it. What you write above always wins.', 'rankxai' ) . '</p>';
+		} elseif ( RankXAI_Documents::uses_account_text( 'summary' ) ) {
+			echo '<input type="hidden" name="rankxai_use_account[summary]" value="1" />';
 		}
 		echo '</div></div>';
 
@@ -382,11 +385,11 @@ class RankXAI_Pages {
 		);
 
 		if ( RankXAI_Generate::site_discourages_indexing() ) {
-			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This site is set to discourage search engines (Settings → Reading), so nothing is generated here and markdown copies are not served. A document you switched on below that you wrote or RankX AI published is still served.', 'rankxai' ) . '</p></div>';
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This site is set to discourage search engines (Settings → Reading), so nothing is generated here, no version from your RankX AI account is served and markdown copies are not served. Text you wrote below and switched on is still served.', 'rankxai' ) . '</p></div>';
 		}
 		$coming_soon = RankXAI_Woo::coming_soon();
 		if ( 'site' === $coming_soon ) {
-			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Your site is in WooCommerce’s “Coming soon” mode, so nothing is generated here and markdown copies are not served until it is live. A document you switched on below that you wrote or RankX AI published is still served.', 'rankxai' ) . '</p></div>';
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Your site is in WooCommerce’s “Coming soon” mode, so nothing is generated here, no version from your RankX AI account is served and markdown copies are not served until it is live. Text you wrote below and switched on is still served.', 'rankxai' ) . '</p></div>';
 		} elseif ( 'store' === $coming_soon ) {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Your store is in WooCommerce’s “Coming soon” mode, so products and store pages get no markdown copy and are left out of llms.txt until the store is live.', 'rankxai' ) . '</p></div>';
 		}
@@ -412,7 +415,7 @@ class RankXAI_Pages {
 			) . '</span></label>';
 			echo '<p class="rankxai-field__hint">' . esc_html(
 				$generates
-					? __( 'Off by default. Once on, it serves your text below. While that is empty, it serves a version published from your RankX AI account, if there is one, or else a copy generated from the content on this site.', 'rankxai' )
+					? __( 'Off by default. Once on, it serves your text below. While that is empty, it serves a copy generated from the content on this site.', 'rankxai' )
 					: __( 'Off by default. Once on, it serves your text below.', 'rankxai' )
 			) . '</p>';
 			echo '<label class="screen-reader-text" for="' . esc_attr( $box ) . '">' . esc_html(
@@ -428,7 +431,7 @@ class RankXAI_Pages {
 				echo '<p class="rankxai-field__hint">' . esc_html(
 					sprintf(
 						/* translators: 1: items per content type, 2: items in all, 3: number of content types. */
-						__( 'A generated copy is a short guide to the site rather than an index of every page: up to %1$d recent items of each content type and %2$d in all, from up to %3$d content types.', 'rankxai' ),
+						__( 'A generated copy is a short guide to the site, as llms.txt is meant to be, rather than an index of every page: up to %1$d recent items of each content type and %2$d in all, from up to %3$d content types. A developer can change these numbers with the rankxai_llms_txt_limits filter.', 'rankxai' ),
 						$limits['per_type'],
 						$limits['total'],
 						$limits['types']
@@ -436,7 +439,10 @@ class RankXAI_Pages {
 				) . '</p>';
 			}
 			if ( null !== $held && '' !== $held['content'] ) {
-				echo '<p class="rankxai-field__hint">' . esc_html( '' === trim( $text ) ? __( 'A version published from your RankX AI account is held here.', 'rankxai' ) : __( 'A version published from your RankX AI account is held here, but your text above is served instead.', 'rankxai' ) ) . '</p>';
+				echo '<label class="rankxai-check"><input type="checkbox" name="rankxai_use_account[' . esc_attr( $slug ) . ']" value="1" ' . checked( RankXAI_Documents::uses_account_text( $slug ), true, false ) . ' /> <span>' . esc_html__( 'While the box above is empty, serve the version published from my RankX AI account', 'rankxai' ) . '</span></label>';
+				echo '<p class="rankxai-field__hint">' . esc_html__( 'Off unless you tick it. Your text always wins.', 'rankxai' ) . '</p>';
+			} elseif ( $publishes && RankXAI_Documents::uses_account_text( $slug ) ) {
+				echo '<input type="hidden" name="rankxai_use_account[' . esc_attr( $slug ) . ']" value="1" />';
 			}
 			$kept = empty( $generated[ $slug ] ) && ( '' !== trim( $text ) || ( null !== $held && '' !== $held['content'] ) );
 			echo '<p class="rankxai-field__hint">' . esc_html( $kept ? __( 'Text is saved, but nothing is served until you tick the box.', 'rankxai' ) : self::describe_document( $state['source'] ) ) . '</p>';

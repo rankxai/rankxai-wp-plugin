@@ -115,7 +115,8 @@ function activateOnly(plugins) {
   }
   if (plugins.includes('seo-by-rank-math')) {
     wp('option', 'update', 'rank_math_wizard_completed', '1')
-    const modules = JSON.parse(wp('option', 'get', 'rank_math_modules', '--format=json'))
+    const stored = JSON.parse(wp('option', 'get', 'rank_math_modules', '--format=json'))
+    const modules = Array.isArray(stored) ? stored : Object.values(stored ?? {})
     if (!modules.includes('rich-snippet')) wp('option', 'update', 'rank_math_modules', JSON.stringify([...modules, 'rich-snippet']), '--format=json')
   }
 }
@@ -276,7 +277,8 @@ async function rankMathNative(pub, url) {
 
 async function rankMathModuleOff(pub, url) {
   console.log('  -- Rank Math with its Schema module off --')
-  const modules = JSON.parse(wp('option', 'get', 'rank_math_modules', '--format=json'))
+  const stored = JSON.parse(wp('option', 'get', 'rank_math_modules', '--format=json'))
+  const modules = Array.isArray(stored) ? stored : Object.values(stored ?? {})
   wp('option', 'update', 'rank_math_modules', JSON.stringify(modules.filter((m) => m !== 'rich-snippet')), '--format=json')
   try {
     const s = await state(pub)

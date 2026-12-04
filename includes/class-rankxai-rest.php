@@ -1192,9 +1192,11 @@ class RankXAI_REST {
 				'stored'           => null !== $doc,
 				'content'          => null !== $doc ? $doc['content'] : '',
 				'updated'          => null !== $doc ? $doc['updated'] : '',
-				// False when a real file on disk owns the path, the site owner has not switched it on, or
-				// the site owner wrote their own text, which is served instead.
-				'serving'          => null !== $doc && ! $blocked && RankXAI_Generate::switched_on( $slug ) && '' === trim( RankXAI_Documents::own_text( $slug ) ),
+				// True only when this stored version is what the address serves: false when a real file on disk owns
+				// the path, the site owner has not switched it on or not chosen this version, or wrote their own text.
+				'serving'          => null !== $doc && ! $blocked && 'stored' === RankXAI_Documents::effective( $slug )['source'],
+				// The site owner ticked "serve the version published from my RankX AI account" in RankX AI › Settings.
+				'accountChosen'    => RankXAI_Documents::uses_account_text( $slug ),
 				// The site owner wrote their own text in RankX AI › Settings; it is served instead of this one.
 				'ownText'          => '' !== trim( RankXAI_Documents::own_text( $slug ) ),
 				'fileOnDisk'       => $blocked,

@@ -879,6 +879,7 @@ class RankXAI_Crawlers {
 		wp_add_privacy_policy_content(
 			__( 'RankX AI', 'rankxai' ),
 			'<p>' . esc_html__( 'When AI crawler counting is switched on, this site counts visits from known AI crawlers, such as GPTBot and ClaudeBot, per address and per day. It stores the crawler\'s name, the address visited, the response status and a count. It does not store IP addresses, browser details or anything about human visitors. Counts are kept for 35 days.', 'rankxai' ) . '</p>'
+			. '<p>' . esc_html__( 'If the site is connected to RankX AI (app.rankxai.com), RankX AI reads the site\'s published content, its settings and the counts above to analyse the site. Customer, order and user data is read only if the site owner allows it. See https://rankxai.com/privacy-policy.', 'rankxai' ) . '</p>'
 		);
 	}
 }

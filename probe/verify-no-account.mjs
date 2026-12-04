@@ -66,6 +66,7 @@ delete_option( RankXAI_Generate::OPTION );
 delete_option( RankXAI_Twins::OPTION_SETTINGS );
 delete_option( RankXAI_Twins::OPTION_CONTEXT );
 delete_option( 'rankxai_phase0_llms' );
+delete_option( RankXAI_Documents::OPTION_USE_ACCOUNT );
 foreach ( array_keys( RankXAI_Documents::catalogue() ) as $slug ) {
 	$option = RankXAI_Documents::option_name( $slug );
 	if ( null !== $option ) {
@@ -214,9 +215,13 @@ echo wp_json_encode( array(
  * @param {object} p Form values.
  * @returns {string} 'saved:<location>' or 'died:<reason>'.
  */
-function submitForm({ twinsOn, postTypes, generate, nonce = 'valid', asUser = 'admin' }) {
+function submitForm({ twinsOn, postTypes, generate, useAccount, nonce = 'valid', asUser = 'admin' }) {
   const types = (postTypes ?? []).map((t) => `'${t}'`).join(', ')
   const docs = Object.entries(generate ?? {})
+    .filter(([, on]) => on)
+    .map(([slug]) => `'${slug}' => '1'`)
+    .join(', ')
+  const chosen = Object.entries(useAccount ?? {})
     .filter(([, on]) => on)
     .map(([slug]) => `'${slug}' => '1'`)
     .join(', ')
@@ -232,6 +237,7 @@ $_REQUEST = array();
 ${twinsOn ? "$_POST['rankxai_twins_enabled'] = '1';" : ''}
 $_POST['rankxai_twin_post_types'] = array( ${types} );
 $_POST['rankxai_generate'] = array( ${docs} );
+$_POST['rankxai_use_account'] = array( ${chosen} );
 $_POST['action'] = RankXAI_Admin::ACTION;
 ${nonce === 'valid'
   ? "$_POST['_wpnonce'] = wp_create_nonce( RankXAI_Admin::ACTION );"
@@ -544,9 +550,21 @@ echo $generated;
   published.status === 200 && published.json?.stored === true
     ? ok('PRECEDENCE — an account can still publish over a generated document')
     : bad(`PRECEDENCE — PUT answered ${published.status}`)
-  published.json?.servingSource === 'stored'
-    ? ok('PRECEDENCE — and the site reports `stored` as what is serving')
-    : bad(`PRECEDENCE — servingSource was "${published.json?.servingSource}"`)
+  published.json?.servingSource === 'generated'
+    ? ok('PRECEDENCE — until the owner chooses the account version, the generated document keeps serving')
+    : bad(`PRECEDENCE — before the owner chose it, servingSource was "${published.json?.servingSource}"`)
+  const notChosen = await raw('/llms.txt')
+  !has(/Published by the account/, notChosen.body)
+    ? ok('PRECEDENCE — and /llms.txt does not serve the account version yet')
+    : bad('PRECEDENCE — the account version was served before the owner chose it')
+  wpEval(`<?php update_option( 'rankxai_use_account_text', array( 'llms_txt' => true ), false ); echo 'chosen';`)
+  const republished = await apiJson('/rankxai/v1/documents/llms_txt', {
+    method: 'PUT',
+    body: JSON.stringify({ content: '# Published by the account\n\n> Approved words.\n' }),
+  })
+  republished.json?.servingSource === 'stored'
+    ? ok('PRECEDENCE — once the owner ticks it, the site reports `stored` as what is serving')
+    : bad(`PRECEDENCE — servingSource was "${republished.json?.servingSource}"`)
   published.json?.generatedLocally === true
     ? ok('PRECEDENCE — while still reporting that generation is switched on')
     : bad(`PRECEDENCE — generatedLocally was ${published.json?.generatedLocally}`)
@@ -593,7 +611,12 @@ echo $generated;
   agentsHeld.status === 404
     ? ok('SWITCH — and /agents.md is NOT served: only the site owner switches a root document on')
     : bad(`SWITCH — /agents.md answered ${agentsHeld.status} while switched off`)
-  const switchedOn = submitForm({ twinsOn: false, postTypes: ['post', 'page'], generate: { agents_md: true } })
+  submitForm({ twinsOn: false, postTypes: ['post', 'page'], generate: { agents_md: true } })
+  const agentsOwn = await raw('/agents.md')
+  !has(/pushed while switched off/, agentsOwn.body)
+    ? ok('SWITCH — serving switched on but the account version not chosen: it is still not served')
+    : bad('SWITCH — the account version was served without the owner choosing it')
+  const switchedOn = submitForm({ twinsOn: false, postTypes: ['post', 'page'], generate: { agents_md: true }, useAccount: { agents_md: true } })
   const agentsOn = await raw('/agents.md')
   has(/^saved:/, switchedOn) && agentsOn.status === 200 && has(/pushed while switched off/, agentsOn.body)
     ? ok('SWITCH — once the owner ticks "Serve it at /agents.md", the stored document is served')
@@ -624,6 +647,7 @@ delete_option( RankXAI_Generate::OPTION );
 delete_option( RankXAI_Twins::OPTION_SETTINGS );
 delete_option( RankXAI_Twins::OPTION_CONTEXT );
 delete_option( 'rankxai_phase0_llms' );
+delete_option( RankXAI_Documents::OPTION_USE_ACCOUNT );
 foreach ( array_keys( RankXAI_Documents::catalogue() ) as $slug ) {
 	$option = RankXAI_Documents::option_name( $slug );
 	if ( null !== $option ) {

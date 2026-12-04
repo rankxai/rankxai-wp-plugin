@@ -128,7 +128,18 @@ class RankXAI_Schema_Output {
 	 */
 	public static function take() {
 		self::$joined = true;
-		return self::$nodes;
+		// Another plugin prints these with its own encoder, so they carry no markup at all.
+		return map_deep( self::$nodes, array( __CLASS__, 'plain_value' ) );
+	}
+
+	/**
+	 * A structured-data value without tags.
+	 *
+	 * @param mixed $value Value.
+	 * @return mixed
+	 */
+	public static function plain_value( $value ) {
+		return is_string( $value ) ? wp_strip_all_tags( $value ) : $value;
 	}
 
 	/**

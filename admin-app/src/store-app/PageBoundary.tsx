@@ -1,10 +1,12 @@
 import { Component, type ReactNode } from 'react';
 import { api } from './api';
+import { createReportGate } from './error-gate';
 import { SUPPORT_EMAIL } from './pages/support-email';
 import * as UI from './ui';
 export function isStaleChunk(message: string): boolean {
     return /dynamically imported module|Importing a module script failed|error loading dynamically|Unable to preload CSS/i.test(message);
 }
+const allowReport = createReportGate();
 export class PageBoundary extends Component<{
     children: ReactNode;
 }, {
@@ -16,6 +18,8 @@ export class PageBoundary extends Component<{
     }
     componentDidCatch(error: unknown) {
         const e = error instanceof Error ? error : new Error(String(error));
+        if (!allowReport(e.message))
+            return;
         void api('client-error', {
             method: 'POST',
             body: { message: e.message, stack: e.stack ?? null, path: window.location.pathname, staleChunk: isStaleChunk(e.message) },
