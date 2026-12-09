@@ -112,7 +112,7 @@ export function alreadyWritten<T extends {
         const ws = new Set(w);
         const shared = t.filter((x) => ws.has(x)).length;
         const shorter = Math.min(t.length, w.length);
-        if (shared >= 2 && shared / shorter >= 0.75) {
+        if (shared >= 2 && shared === shorter) {
             const score = shared / Math.max(t.length, w.length);
             if (!best || score > best.score)
                 best = { item: e, score };

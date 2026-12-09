@@ -4,7 +4,7 @@ import { api, toastSuccess } from '../api';
 import { toastWrite } from '../write-toasts';
 import { usePlan, useStore } from '../subscription-context';
 import { fmtCount, fmtNumber } from '../format';
-import { AdminButton, AdminLink, ErrorBanner, GoButton, PricedButton, act, fieldError, useLoad, usePageError, type PageError } from '../kit';
+import { AdminButton, AdminLink, ErrorBanner, GoButton, PricedButton, act, fieldError, useLoad, usePageError, type Load, type PageError } from '../kit';
 import type { ModalHandle, WriteResult } from './FixModals';
 import { StatusBadge } from './Status';
 import { productImagesHref } from '@/lib/shopify-app/app-routes-core';
@@ -24,7 +24,7 @@ interface ImageRowView {
     largeOriginal?: string | null;
     suggestedFileName: string | null;
 }
-interface ImagesData {
+export interface ImagesData {
     product: {
         id: string;
         title: string | null;
@@ -48,27 +48,30 @@ function splitName(name: string | null): {
     const i = name.lastIndexOf('.');
     return i > 0 ? { stem: name.slice(0, i), ext: name.slice(i + 1).toLowerCase() } : { stem: name, ext: '' };
 }
-export function ImagesModal({ modal, product, onChanged }: {
+export function ImagesModal({ modal, product, onChanged, version = 0 }: {
     modal: ModalHandle;
     product: {
         productId: string;
         title: string | null;
     } | null;
     onChanged: () => void;
+    version?: number;
 }) {
     return (<UI.Modal id={modal.id} heading={product ? `Images for ${product.title ?? 'this product'}` : 'Images'} size="large">
-      {product ? <ImageList key={product.productId} productId={product.productId} onChanged={onChanged}/> : null}
+      {product ? <ImageList key={`${product.productId}:${version}`} productId={product.productId} onChanged={onChanged}/> : null}
       <UI.Button slot="secondary-actions" commandFor={modal.id} command="--hide">
         Close
       </UI.Button>
     </UI.Modal>);
 }
-export function ImageList({ productId, onChanged }: {
+export function ImageList({ productId, onChanged, images }: {
     productId: string;
     onChanged: () => void;
+    images?: Load<ImagesData>;
 }) {
     const { words } = useStore();
-    const load = useLoad<ImagesData>(`catalogue/images?productId=${encodeURIComponent(productId)}`);
+    const own = useLoad<ImagesData>(images ? null : `catalogue/images?productId=${encodeURIComponent(productId)}`);
+    const load = images ?? own;
     const [error, setError] = usePageError();
     const [all, setAll] = useState(false);
     const d = load.data;

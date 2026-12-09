@@ -6,6 +6,7 @@ import { host } from './host';
 import * as UI from './ui';
 import { usePlan, useStore } from './subscription-context';
 import { isAdminLink, localiseAdminLabel } from '@/lib/store-app/admin-target-core';
+import { helpHref, referenceIn } from '@/lib/shopify-app/help-core';
 export interface Load<T> {
     data: T | null;
     error: string | null;
@@ -147,6 +148,7 @@ export function ErrorBanner({ error, onDismiss }: {
     error: PageError | string | null;
     onDismiss?: () => void;
 }) {
+    const { platform } = useStore();
     if (!error)
         return null;
     const e: PageError = typeof error === 'string' ? { message: error, planLink: false } : error;
@@ -157,6 +159,9 @@ export function ErrorBanner({ error, onDismiss }: {
       <UI.Paragraph>{e.message}</UI.Paragraph>
       {e.planLink ? <UI.Link href={APP_PATHS.plan}>Go to your plan</UI.Link> : null}
       {e.remedy === 'credits' ? <CreditsLink /> : null}
+      
+      
+      {platform === 'shopify' && !notice && host.location().path !== APP_PATHS.help ? (<UI.Link href={helpHref(APP_PATHS.help, referenceIn(e.message), host.location().path)}>Get help</UI.Link>) : null}
     </UI.Banner>);
 }
 function CreditsLink() {

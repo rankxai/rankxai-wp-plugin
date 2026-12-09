@@ -17,7 +17,7 @@ export interface ChannelVerdict {
     unknowns: UnknownCode[];
 }
 export type Eligibility = Record<Channel, ChannelVerdict>;
-export type GapCode = 'not_active' | 'unlisted' | 'hidden_from_search' | 'no_title' | 'no_image' | 'no_price' | 'not_published' | 'no_category' | 'category_too_broad' | 'category_archived' | 'attributes_missing' | 'gtin_missing' | 'gtin_invalid' | 'gtin_duplicate' | 'no_brand' | 'description_short' | 'options_unnamed' | 'split_variants' | 'gtin_unchecked' | 'seo_title_missing' | 'seo_description_missing' | 'alt_text_missing' | 'image_alt_poor' | 'image_alt_duplicate' | 'image_filename_camera' | 'image_too_small';
+export type GapCode = 'not_active' | 'unlisted' | 'hidden_from_search' | 'no_title' | 'no_image' | 'no_price' | 'not_published' | 'no_category' | 'category_too_broad' | 'category_archived' | 'attributes_missing' | 'gtin_missing' | 'gtin_invalid' | 'gtin_duplicate' | 'no_brand' | 'description_short' | 'options_unnamed' | 'split_variants' | 'gtin_unchecked' | 'seo_title_missing' | 'seo_description_missing' | 'alt_text_missing' | 'image_alt_poor' | 'image_alt_duplicate' | 'image_filename_camera' | 'image_too_small' | 'google_apparel_details_missing' | 'google_channel_unavailable';
 export type GapGroup = 'cant_be_shown' | 'missing_details' | 'search_basics' | 'images';
 export interface Gap {
     code: GapCode;
@@ -25,6 +25,7 @@ export interface Gap {
         attributes?: string[];
         variants?: number;
         images?: number;
+        fields?: string[];
     };
 }
 export const GAP_META: Record<GapCode, {
@@ -58,6 +59,8 @@ export const GAP_META: Record<GapCode, {
     image_alt_duplicate: { group: 'images', severity: 2, effort: 1 },
     image_filename_camera: { group: 'images', severity: 2, effort: 1 },
     image_too_small: { group: 'images', severity: 4, effort: 3 },
+    google_apparel_details_missing: { group: 'missing_details', severity: 30, effort: 1 },
+    google_channel_unavailable: { group: 'missing_details', severity: 30, effort: 1 },
 };
 export const MIN_DESCRIPTION_WORDS = 50;
 export const GTIN_INVALID_FIX = 'Copy the barcode from the product or its packaging. A real one is a UPC, EAN or ISBN of the right length whose last digit matches the rest, never a filler such as all zeros or 123456789012.';
@@ -92,5 +95,7 @@ export const GAP_COPY: Record<GapCode, {
     image_alt_poor: { title: 'Alt text that does not describe the image', fix: 'Replace it with a few words saying what the picture shows, such as the colour, the angle or the product in use.' },
     image_alt_duplicate: { title: 'Several images with the same alt text', fix: 'Give each image its own words, so each picture is described.' },
     image_filename_camera: { title: 'File names that do not describe the image', fix: 'Rename the file to say what it shows, for example blue-wool-runner.jpg. Search engines read file names.' },
+    google_apparel_details_missing: { title: 'Missing details Google needs for clothing', fix: 'Google asks for the age group, gender and colour of clothing, shoes and accessories, and the size of clothing and shoes. Set them here: Google’s channel reads them from your store.' },
+    google_channel_unavailable: { title: 'Not available to Google’s channel', fix: 'The Google & YouTube channel sends only the products made available to it. Open the product and, under Publishing, choose Manage and tick Google & YouTube.' },
     image_too_small: { title: 'Images too small to look sharp', fix: 'Shopify never enlarges an image, so when a shopper zooms in, a small one looks soft. Upload a larger photo, at least 800 px on its longest side (Shopify suggests 2,048 × 2,048 px for square images). From 31 January 2027 Google Shopping requires product images of at least 500 × 500 px.' },
 };

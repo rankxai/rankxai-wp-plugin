@@ -1,3 +1,4 @@
+import { creditOutlookSentence, outlookIsWarning } from '@/lib/shopify-app/credit-outlook-core';
 import { useEffect, useState } from 'react';
 import { APP_PATHS, aiVisibilityHref, answerQuestionHref, shoppingQuestionHref } from '@/lib/shopify-app/app-routes-core';
 import { cameFromPlanPage, planReturn, NO_HOME_CARDS_PUT_AWAY, type HomeCard, type HomeCardsState, type PlanCard } from '@/lib/shopify-app/home-core';
@@ -156,13 +157,14 @@ const PLAN_BADGE: Record<PlanCard['kind'], {
 };
 const SCAN_POLL_MS = 8000;
 const SCAN_POLL_MAX = 40;
+const EMBED_WAIT_MS = 1500;
 export function HomePage() {
     const { words, platform, capabilities } = useStore();
     const themeEmbed = capabilities ? capabilities.can.themeEmbed : platform === 'shopify';
     const setupStart = capabilities ? capabilities.can.setupStart : platform === 'shopify';
     const setupGuide = platform === 'shopify';
     const overview = useLoad<Overview>('overview');
-    const { plan, reload: reloadPlan } = usePlan();
+    const { plan, ready: planReady, reload: reloadPlan } = usePlan();
     const [confirm, setConfirm] = useState<ConfirmState>(() => (cameFromPlanPage(host.location().search) ? 'confirming' : 'idle'));
     useEffect(() => {
         if (confirm !== 'confirming')
@@ -224,6 +226,14 @@ export function HomePage() {
     const [setupKey, setSetupKey] = useState(0);
     const unlockPlan = planToName(plan) ?? 'a paid plan';
     const embed = useEmbedStatus();
+    const [embedWaitOver, setEmbedWaitOver] = useState(false);
+    const haveOverview = !!o;
+    useEffect(() => {
+        if (!haveOverview || embedWaitOver)
+            return;
+        const t = setTimeout(() => setEmbedWaitOver(true), EMBED_WAIT_MS);
+        return () => clearTimeout(t);
+    }, [haveOverview, embedWaitOver]);
     const [cardsChanged, setCardsChanged] = useState<HomeCardsState | null>(null);
     const [cardError, setCardError] = usePageError();
     const cards = cardsChanged ?? o?.homeCards ?? NO_HOME_CARDS_PUT_AWAY;
@@ -240,18 +250,38 @@ export function HomePage() {
     }
     const guideShown = !!o && !o.hasPlan && !!o.catalogue && setupGuide && !cards.dismissed.includes('setup_guide');
     const showPromo = !!o && !o.hasPlan && !cards.dismissed.includes('plan_promo');
+    const holdForEmbed = !!guideShown && themeEmbed && embed === 'checking' && !embedWaitOver;
+    const holdForPlan = !!o && !planReady;
+    const outlook = plan?.credits?.outlook ?? null;
+    const outlookLine = outlook && outlookIsWarning(outlook) ? creditOutlookSentence(outlook, formatDate) : null;
+    const contentShown = !!o && !holdForEmbed && !holdForPlan;
+    const notice: {
+        heading: string;
+        body: string;
+        links: boolean;
+    } | null = o?.connection?.needsReopen
+        ? { heading: 'Reconnect your store', body: words.reconnectBanner, links: false }
+        : contentShown && outlookLine
+            ? { heading: outlook?.kind === 'empty' ? 'Your credits have run out' : 'Your credits will not last until more arrive', body: outlookLine, links: true }
+            : null;
     return (<UI.Page heading={heading} inlineSize="large">
       <UI.Button slot="secondary-actions" href={APP_PATHS.notifications}>
         Notifications
       </UI.Button>
-      {overview.error || cardError ? (<ErrorBanner error={cardError ?? overview.error} onDismiss={cardError ? () => setCardError(null) : undefined}/>) : o?.connection?.needsReopen ? (<UI.Banner tone="warning" heading="Reconnect your store">
-          <UI.Paragraph>{words.reconnectBanner}</UI.Paragraph>
+      {overview.error || cardError ? (<ErrorBanner error={cardError ?? overview.error} onDismiss={cardError ? () => setCardError(null) : undefined}/>) : notice ? (<UI.Banner tone="warning" heading={notice.heading}>
+          <UI.Stack gap="small-200">
+            <UI.Paragraph>{notice.body}</UI.Paragraph>
+            {notice.links ? (<UI.Stack direction="inline" gap="small-200">
+                <UI.Link href={APP_PATHS.settings}>Change how often we check</UI.Link>
+                <UI.Link href={APP_PATHS.plan}>See your plan</UI.Link>
+              </UI.Stack>) : null}
+          </UI.Stack>
         </UI.Banner>) : null}
-      {!o && overview.loading ? (<>
+      {(!o && overview.loading) || holdForEmbed || holdForPlan ? (<>
           <SkeletonCards count={3}/>
           <SkeletonSection lines={3} label="Loading your next actions"/>
         </>) : null}
-      {o ? (<UI.Stack gap="base">
+      {o && !holdForEmbed && !holdForPlan ? (<UI.Stack gap="base">
           
           <UI.Stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
             <StatusLine o={o} confirming={confirm === 'confirming'}/>
@@ -294,6 +324,8 @@ export function HomePage() {
                 {o.sinceStart.since ? <UI.Text color="subdued">{`Since your first product check on ${fmtDate(o.sinceStart.since)}:`}</UI.Text> : null}
                 {o.sinceStart.lines.map((l) => (<UI.Text key={l}>{l}</UI.Text>))}
                 <UI.Link href={APP_PATHS.changes}>See every change and its result</UI.Link>
+                
+                {platform === 'shopify' ? <UI.Link href={APP_PATHS.report}>See your results report</UI.Link> : null}
               </UI.Stack>
             </UI.Section>) : null}
 

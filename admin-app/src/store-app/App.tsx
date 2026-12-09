@@ -24,6 +24,8 @@ const ArticlePage = lazy(() => PAGE_LOADERS.article().then((m) => ({ default: m.
 const BillingPage = lazy(() => PAGE_LOADERS.plan().then((m) => ({ default: m.BillingPage })));
 const SettingsPage = lazy(() => PAGE_LOADERS.settings().then((m) => ({ default: m.SettingsPage })));
 const NotificationsPage = lazy(() => PAGE_LOADERS.notifications().then((m) => ({ default: m.NotificationsPage })));
+const HelpPage = lazy(() => PAGE_LOADERS.help().then((m) => ({ default: m.HelpPage })));
+const ReportPage = lazy(() => PAGE_LOADERS.report().then((m) => ({ default: m.ReportPage })));
 export interface InitialData {
     apiBase: string;
 }
@@ -68,6 +70,10 @@ function Page() {
             return <SettingsPage />;
         case 'notifications':
             return <NotificationsPage />;
+        case 'report':
+            return <ReportPage />;
+        case 'help':
+            return <HelpPage key={`${page.reference ?? ''}:${page.from ?? ''}`} reference={page.reference} from={page.from}/>;
         default:
             return (<UI.Page heading="Page not found" inlineSize="large">
           <UI.Section>

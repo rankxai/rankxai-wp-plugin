@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { APP_PATHS, blogNewHref, contentItemHref, productImagesHref, productRefOf } from '@/lib/shopify-app/app-routes-core';
+import { APP_PATHS, blogNewHref, contentItemHref, productImagesDataPath, productImagesHref, productRefOf } from '@/lib/shopify-app/app-routes-core';
 import { MIN_DESCRIPTION_WORDS } from '@/lib/shopify-app/catalogue-copy';
 import { FIX_GUIDE, fixGuideFor, wordCount, type LiveProduct, type ProductSection } from '@/lib/shopify-app/product-detail-core';
 import { PRODUCT_STATE_LABEL, type AiShoppingStatus, type ChannelLine, type GapView, type ProductState } from '@/lib/shopify-app/product-view-core';
@@ -8,10 +8,12 @@ import { toastWrite } from '../write-toasts';
 import { usePlan, useStore } from '../subscription-context';
 import { adminLocale, fmtCount, fmtNumber } from '../format';
 import { formatPrice } from '@/lib/shopping/catalogue-display';
-import { AdminButton, BackLink, ErrorBanner, act, formatDate, useLoad, usePageError, type PageError } from '../kit';
+import { AdminButton, BackLink, ErrorBanner, act, formatDate, useLoad, usePageError, type Load, type PageError } from '../kit';
 import { SkeletonSection, StatusBadge } from '../components/Status';
 import { AttributesModal, BarcodeModal, CategoryModal, useModal, type Category, type WriteResult } from '../components/FixModals';
-import { ImageList } from '../components/ImageFixes';
+import { BrandModal, GoogleDetailsModal } from '../components/GoogleFixes';
+import { GOOGLE_FIELD_LABEL, type GoogleVariantKey } from '@/lib/store-app/google-fields-core';
+import { ImageList, type ImagesData } from '../components/ImageFixes';
 import { ScoreBadge } from './ContentTab';
 import { ProductPrices } from './MonitoredTab';
 import { Snippet } from './Listings';
@@ -87,6 +89,16 @@ const STATUS_LABEL: Record<string, {
 const DESCRIPTION_SHOWN = 420;
 const FIXES_ANCHOR = 'product-fixes';
 const anchor = (s: ProductSection) => `product-${s}`;
+type ContentCheck = {
+    item: {
+        score: number;
+        words: number;
+        gaps: Array<{
+            code: string;
+        }>;
+    };
+};
+const DRAW_WAIT_MS = 1000;
 export function ProductPage({ num }: {
     num: string;
 }) {
@@ -100,6 +112,23 @@ export function ProductPage({ num }: {
     const p = d?.product ?? null;
     const lp = live.data?.product ?? null;
     const gid = productRefOf(platform, num);
+    const images = useLoad<ImagesData>(productImagesDataPath(num, platform));
+    const content = useLoad<ContentCheck>(`content/items/product/${num}`);
+    const liveSettled = !!live.data || !!live.error || !live.loading;
+    const baseReady = !!d && liveSettled;
+    const [waitOver, setWaitOver] = useState(false);
+    const [drawn, setDrawn] = useState(false);
+    useEffect(() => {
+        if (!baseReady || waitOver)
+            return;
+        const t = setTimeout(() => setWaitOver(true), DRAW_WAIT_MS);
+        return () => clearTimeout(t);
+    }, [baseReady, waitOver]);
+    const extrasSettled = (!images.loading && !content.loading) || waitOver;
+    const show = drawn || (baseReady && extrasSettled);
+    const missing = !p && live.status === 404;
+    if (show && !drawn)
+        setDrawn(true);
     const title = lp?.title ?? p?.title ?? 'Product';
     const reloadLive = live.reload;
     useEffect(() => {
@@ -115,36 +144,50 @@ export function ProductPage({ num }: {
     return (<UI.Page heading={d ? title : 'Product'} inlineSize="large">
       <BackLink href={APP_PATHS.products} label="Products"/>
       
-      <UI.Button slot="secondary-actions" href={productImagesHref(num)}>
-        Image studio
-      </UI.Button>
       
-      <UI.Button slot="secondary-actions" href={blogNewHref(null, { num, title: d?.product?.title ?? null })}>
-        Write an article about it
-      </UI.Button>
+      {missing ? null : (<UI.Button slot="secondary-actions" href={productImagesHref(num)}>
+          Image studio
+        </UI.Button>)}
+      
+      {missing ? null : (<UI.Button slot="secondary-actions" href={blogNewHref(null, { num, title: d?.product?.title ?? null })}>
+          Write an article about it
+        </UI.Button>)}
       <ErrorBanner error={error ?? load.error} onDismiss={error ? () => setError(null) : undefined}/>
-      {!d && (load.loading || (load.data && !planReady)) ? <SkeletonSection lines={6} label="Reading this product"/> : null}
-      {d ? (<PageColumns main={<>
+      {!show && (load.loading || (load.data && !planReady) || d) ? <SkeletonSection lines={6} label="Reading this product"/> : null}
+      {d && show && missing ? (<UI.Section>
+          <UI.Stack gap="base">
+            <UI.Paragraph>{live.error}</UI.Paragraph>
+            <UI.Stack direction="inline">
+              <UI.Button href={APP_PATHS.products}>Go to Products</UI.Button>
+            </UI.Stack>
+          </UI.Stack>
+        </UI.Section>) : null}
+      {d && show && !missing ? (<PageColumns main={<>
               {p ? (<FixList issues={p.issues} product={{ productId: gid, title }} num={num} fixed={fixed} setError={setError} checkedAt={d.scan?.finishedAt ?? null} liveReadAt={live.data?.readAt ?? null} onReadAgain={() => void reloadLive()} reading={live.loading} onChanged={() => {
                         void load.reload();
                         void reloadLive();
-                    }}/>) : (<UI.Section heading="Not in your latest product check">
+                    }}/>) : live.status === 404 ? null : (<UI.Section heading="Not in your latest product check">
                   <UI.Paragraph>
                     The product check reads your active products, so a draft, an archived product or one created since the last check is not in it. Its
                     details are below.
                   </UI.Paragraph>
                 </UI.Section>)}
 
-              {live.error ? (<UI.Section>
+              {live.error && live.status === 404 ? (<UI.Section>
+                  <UI.Paragraph>{live.error}</UI.Paragraph>
+                  <UI.Stack direction="inline">
+                    <UI.Button href={APP_PATHS.products}>Go to Products</UI.Button>
+                  </UI.Stack>
+                </UI.Section>) : live.error ? (<UI.Section>
                   <UI.Paragraph>{`We could not read this product from ${words.productSource} just now, so its details are not shown. The fixes above are from your product check on ${d.scan ? formatDate(d.scan.finishedAt) : 'record'}.`}</UI.Paragraph>
                   <UI.Stack direction="inline">
                     <UI.Button onClick={() => void reloadLive()}>Try again</UI.Button>
                   </UI.Stack>
                 </UI.Section>) : !lp ? (<SkeletonSection lines={4} label={`Reading the product from ${words.productSource}`}/>) : (<>
-                  <DescriptionCard num={num} product={lp} issues={issuesBy('description')} fixed={fixed}/>
+                  <DescriptionCard num={num} product={lp} issues={issuesBy('description')} fixed={fixed} content={content}/>
 
                   <UI.Section heading="Media" id={anchor('media')}>
-                    <ImageList productId={gid} onChanged={() => void load.reload()}/>
+                    <ImageList productId={gid} images={images} onChanged={() => void load.reload()}/>
                   </UI.Section>
 
                   <UI.Section heading="Category" id={anchor('category')}>
@@ -166,7 +209,8 @@ export function ProductPage({ num }: {
               
               <UI.Section heading="Status">
                 <UI.Stack gap="small-200">
-                  {lp?.status ? <UI.Badge tone={(STATUS_LABEL[lp.status.toUpperCase()] ?? STATUS_LABEL.DRAFT)!.tone}>{(STATUS_LABEL[lp.status.toUpperCase()] ?? { label: lp.status }).label}</UI.Badge> : null}
+                  
+                  {lp?.status ? (<UI.Badge tone={(STATUS_LABEL[lp.status.toUpperCase()] ?? STATUS_LABEL.DRAFT)!.tone}>{(STATUS_LABEL[lp.status.toUpperCase()] ?? { label: lp.status }).label}</UI.Badge>) : !lp && live.loading ? (<UI.Badge tone="neutral">Reading status</UI.Badge>) : null}
                   <IssueBadges issues={issuesBy('status')} fixed={fixed}/>
                   {p ? (<>
                       <UI.Text type="strong">AI shopping</UI.Text>
@@ -185,14 +229,15 @@ export function ProductPage({ num }: {
                 </UI.Stack>
               </UI.Section>
 
-              {lp ? (<UI.Section heading="Product organization" id={anchor('organization')}>
-                  <UI.Stack gap="small-200">
-                    <IssueBadges issues={issuesBy('organization')} fixed={fixed}/>
-                    <Field label="Type" value={lp.productType}/>
-                    <Field label="Vendor" value={lp.vendor}/>
-                    <Field label="Tags" value={lp.tags.length ? lp.tags.join(', ') : null}/>
-                  </UI.Stack>
-                </UI.Section>) : null}
+              
+              <UI.Section heading="Product organization" id={anchor('organization')}>
+                <UI.Stack gap="small-200">
+                  <IssueBadges issues={issuesBy('organization')} fixed={fixed}/>
+                  <Field label="Type" value={lp ? lp.productType : live.loading ? 'Reading…' : null}/>
+                  <Field label={words.vendorLabel} value={lp ? lp.vendor : live.loading ? 'Reading…' : null}/>
+                  <Field label="Tags" value={lp ? (lp.tags.length ? lp.tags.join(', ') : null) : live.loading ? 'Reading…' : null}/>
+                </UI.Stack>
+              </UI.Section>
 
               <UI.Section heading="AI answers">
                 {d.monitored ? (<UI.Stack gap="base">
@@ -240,25 +285,17 @@ function IssueBadges({ issues, fixed }: {
         </UI.Button>) : null}
     </UI.Stack>);
 }
-function DescriptionCard({ num, product, issues, fixed }: {
+function DescriptionCard({ num, product, issues, fixed, content }: {
     num: string;
     product: LiveProduct;
     issues: GapView[];
     fixed: (code: string) => boolean;
+    content: Load<ContentCheck>;
 }) {
     const [all, setAll] = useState(false);
     const words = wordCount(product.description);
     const text = product.description;
     const shown = all || text.length <= DESCRIPTION_SHOWN ? text : `${text.slice(0, DESCRIPTION_SHOWN).replace(/\s+\S*$/, '')}…`;
-    const content = useLoad<{
-        item: {
-            score: number;
-            words: number;
-            gaps: Array<{
-                code: string;
-            }>;
-        };
-    }>(`content/items/product/${num}`);
     return (<UI.Section heading="Title and description" id={anchor('description')}>
       <UI.Stack gap="base">
         <UI.Grid gridTemplateColumns="auto minmax(0, 1fr)" gap="base" alignItems="start">
@@ -374,6 +411,8 @@ function FixList({ issues, product, num, fixed, setError, checkedAt, liveReadAt,
     const categoryModal = useModal('product-category');
     const barcodeModal = useModal('product-barcode');
     const attributesModal = useModal('product-details');
+    const googleModal = useModal('product-google');
+    const brandModal = useModal('product-brand');
     const markDone = (code: string, r: WriteResult) => {
         setDone((all) => ({ ...all, [code]: r }));
         toastWrite(r.verified, 'Saved and confirmed on your store', 'Saved');
@@ -433,7 +472,7 @@ function FixList({ issues, product, num, fixed, setError, checkedAt, liveReadAt,
                         {result.changeId ? (<UI.Button variant="tertiary" disabled={busy !== null || undefined} loading={busy === `undo:${g.code}` || undefined} onClick={() => void undo(g.code)}>
                             Undo
                           </UI.Button>) : null}
-                      </UI.Stack>) : looksFixed ? null : guide?.place.kind === 'product' ? (<AdminButton path={`/products/${num}`} label="Edit product" onOpen={() => setOpened(true)}/>) : guide?.place.kind === 'admin' ? (<AdminButton path={guide.place.path} label={guide.place.label} onOpen={() => setOpened(true)}/>) : g.mode === 'category' ? (<UI.Button onClick={() => categoryModal.show()}>Choose category</UI.Button>) : g.mode === 'barcode' ? (<UI.Button onClick={() => barcodeModal.show()}>Add barcode</UI.Button>) : g.mode === 'attributes' ? (<UI.Button onClick={() => attributesModal.show()}>Set details</UI.Button>) : g.mode === 'visibility' ? (<UI.Button disabled={busy !== null || undefined} loading={busy === g.code || undefined} onClick={() => void save(g.code, { kind: 'visibility' })}>
+                      </UI.Stack>) : looksFixed ? null : guide?.place.kind === 'product' ? (<AdminButton path={`/products/${num}`} label="Edit product" onOpen={() => setOpened(true)}/>) : guide?.place.kind === 'admin' ? (<AdminButton path={guide.place.path} label={guide.place.label} onOpen={() => setOpened(true)}/>) : g.mode === 'category' ? (<UI.Button onClick={() => categoryModal.show()}>Choose category</UI.Button>) : g.mode === 'barcode' ? (<UI.Button onClick={() => barcodeModal.show()}>Add barcode</UI.Button>) : g.mode === 'attributes' ? (<UI.Button onClick={() => attributesModal.show()}>Set details</UI.Button>) : g.mode === 'google' ? (<UI.Button onClick={() => googleModal.show()}>Set Google details</UI.Button>) : g.mode === 'brand' ? (<UI.Button onClick={() => brandModal.show()}>Set brand</UI.Button>) : g.mode === 'visibility' ? (<UI.Button disabled={busy !== null || undefined} loading={busy === g.code || undefined} onClick={() => void save(g.code, { kind: 'visibility' })}>
                         Show to search engines
                       </UI.Button>) : g.mode === 'images' ? (<UI.Button onClick={() => goTo('media')}>Go to Media</UI.Button>) : g.mode === 'search' ? (<UI.Button href={`${APP_PATHS.search}?product=${num}`}>Write it in SEO › Listings</UI.Button>) : (<AdminButton path={`/products/${num}`} label="Edit product" onOpen={() => setOpened(true)}/>)}
                   </UI.Stack>
@@ -456,9 +495,13 @@ function FixList({ issues, product, num, fixed, setError, checkedAt, liveReadAt,
       <CategoryModal modal={categoryModal} heading={`Category for ${product.title ?? 'this product'}`} busy={busy !== null} onPick={(c: Category) => void save(categoryCode, { kind: 'category', categoryId: c.id, categoryName: c.fullName }, true)} error={modalError} onDismissError={() => setModalError(null)}/>
       <BarcodeModal modal={barcodeModal} product={product} onSaved={(r) => markDone(issues.find((i) => i.mode === 'barcode')?.code ?? 'gtin_missing', r)}/>
       {attributeValues ? <AttributesModal modal={attributesModal} product={product}/> : null}
+      <GoogleDetailsModal modal={googleModal} product={product} onSaved={(r) => markDone('google_apparel_details_missing', r)}/>
+      {platform === 'shopify' ? <BrandModal modal={brandModal} product={product} onSaved={(r) => markDone('no_brand', r)}/> : null}
     </UI.Section>);
 }
 function detailLine(g: GapView): string | null {
+    if (g.detail?.fields?.length)
+        return `Missing: ${g.detail.fields.map((f) => GOOGLE_FIELD_LABEL[f as GoogleVariantKey] ?? f).join(', ')}. ${g.fix}`;
     if (g.detail?.attributes?.length)
         return `Not set: ${g.detail.attributes.join(', ')}. ${g.fix}`;
     if (g.detail?.variants)

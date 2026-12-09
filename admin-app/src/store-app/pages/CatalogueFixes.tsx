@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
-import { APP_PATHS, productHref, searchHref } from '@/lib/shopify-app/app-routes-core';
+import { APP_PATHS, contentItemHref, productHref, searchHref } from '@/lib/shopify-app/app-routes-core';
+import { bulkWriteFor } from '@/lib/shopify-app/bulk-content-core';
 import { PRODUCT_STATE_LABEL, channelsDiffer, productNum, type ProductState, type Readiness } from '@/lib/shopify-app/product-view-core';
-import { BULK_SELECT_MAX, bulkGate, bulkable, fixModeFor, matchesQuery, type FixMode } from '@/lib/shopify-app/fix-index-core';
+import { BULK_SELECT_MAX, bulkGate, bulkable, fixModeOn, matchesQuery, type FixMode } from '@/lib/shopify-app/fix-index-core';
+import { GOOGLE_FIELD_LABEL, GOOGLE_SAVED_NOTE, type GoogleVariantKey } from '@/lib/store-app/google-fields-core';
 import { issueHref, storeSettingLink } from '@/lib/shopify-app/product-issues-core';
 import type { BatchState } from '@/lib/shopify-app/batch-progress-core';
 import { api, toastSuccess } from '../api';
@@ -13,6 +15,8 @@ import { BatchProgress, useBatch, type BatchKind } from '../components/BatchProg
 import { AttributeBulkModal, AttributesModal, BarcodeModal, CategoryModal, useModal, type Category, type WriteResult } from '../components/FixModals';
 import { MetricCard, MetricRow } from '../components/MetricCard';
 import { ImagesModal } from '../components/ImageFixes';
+import { BrandModal, GoogleBulkModal, GoogleDetailsModal } from '../components/GoogleFixes';
+import { AltBulk, DescriptionBulk } from '../components/BulkWrites';
 import { ProductCell, SkeletonSection, StatusBadge } from '../components/Status';
 import * as UI from '../ui';
 export interface QueueItem {
@@ -81,6 +85,7 @@ interface GapProduct {
             attributes?: string[];
             variants?: number;
             images?: number;
+            fields?: string[];
         };
     } | null;
     adminPath: string;
@@ -195,6 +200,7 @@ const FIXES_SHOWN = 6;
 export function CatalogueIndex({ data }: {
     data: CatalogueData | null;
 }) {
+    const { platform } = useStore();
     const queue = data?.queue ?? [];
     const [all, setAll] = useState(false);
     if (!data?.scan)
@@ -210,7 +216,7 @@ export function CatalogueIndex({ data }: {
     const shown = all ? ordered : ordered.slice(0, FIXES_SHOWN);
     return (<UI.Section heading="Fixes, most important first">
       <UI.Stack gap="base">
-        <IssueTable rows={shown.map((i) => ({ code: i.code, title: i.title, fix: i.fix, products: i.products, total: data.scan?.products ?? null, mode: fixModeFor(i.code), fixedIn: fixedIn(i.code), href: issueHref(i.code), blocks: i.group === 'cant_be_shown' }))}/>
+        <IssueTable rows={shown.map((i) => ({ code: i.code, title: i.title, fix: i.fix, products: i.products, total: data.scan?.products ?? null, mode: fixModeOn(i.code, platform), fixedIn: fixedIn(fixModeOn(i.code, platform)), href: issueHref(i.code), blocks: i.group === 'cant_be_shown' }))}/>
         {queue.length > FIXES_SHOWN ? (<UI.Stack direction="inline">
             <UI.Button variant="tertiary" onClick={() => setAll((v) => !v)}>
               {all ? 'Show fewer' : `Show all ${fmtNumber(queue.length)} fixes`}
@@ -219,8 +225,7 @@ export function CatalogueIndex({ data }: {
       </UI.Stack>
     </UI.Section>);
 }
-function fixedIn(code: string): string {
-    const mode = fixModeFor(code);
+function fixedIn(mode: FixMode): string {
     return mode === 'shopify' ? 'On the product’s page' : mode === 'search' ? 'Here, under SEO' : 'Here';
 }
 export interface IssueRow {
@@ -310,6 +315,8 @@ function lastCategory(name: string | null | undefined): string | null {
     return name ? (name.split(' > ').pop() ?? name) : null;
 }
 function gapLine(p: GapProduct, item: QueueItem): string {
+    if (p.gap?.detail?.fields?.length)
+        return `Missing: ${p.gap.detail.fields.map((f) => GOOGLE_FIELD_LABEL[f as GoogleVariantKey] ?? f).join(', ')}`;
     if (p.gap?.detail?.attributes?.length)
         return `Not set: ${p.gap.detail.attributes.join(', ')}`;
     if (p.gap?.detail?.variants)
@@ -364,13 +371,18 @@ export function GapTable({ item, setError, onChanged }: {
     setError: (e: PageError | null) => void;
     onChanged: () => void;
 }) {
-    const { words } = useStore();
-    const mode: FixMode = fixModeFor(item.code);
+    const { words, platform } = useStore();
+    const mode: FixMode = fixModeOn(item.code, platform);
     const [page, setPage] = useState(0);
     const list = useLoad<{
         products: GapProduct[];
         hasMore: boolean;
+        descriptionBulk?: {
+            price: number | null;
+            hasPlan: boolean | null;
+        };
     }>(`catalogue/gaps?code=${encodeURIComponent(item.code)}&page=${page}`);
+    const bulkWrite = bulkWriteFor(item.code);
     const [query, setQuery] = useState('');
     const [selected, setSelected] = useState<Map<string, GapProduct>>(new Map());
     const [selectingAll, setSelectingAll] = useState(false);
@@ -385,6 +397,11 @@ export function GapTable({ item, setError, onChanged }: {
     const bulkAttributesModal = useModal('details-bulk');
     const [modalError, setModalError] = useState<PageError | null>(null);
     const imagesModal = useModal('images');
+    const googleModal = useModal('google');
+    const googleBulkModal = useModal('google-bulk');
+    const [googleBulkVersion, setGoogleBulkVersion] = useState(0);
+    const brandModal = useModal('brand');
+    const [imagesVersion, setImagesVersion] = useState(0);
     const batch = useBatch((s: BatchState, kind: BatchKind) => {
         if (kind === 'apply') {
             setDone((all) => {
@@ -419,7 +436,7 @@ export function GapTable({ item, setError, onChanged }: {
     const showDetails = item.group === 'missing_details';
     const blockerIssue = item.group === 'cant_be_shown';
     const showStatus = !blockerIssue || rows.some((p) => !!p.status && p.status.toUpperCase() !== 'ACTIVE');
-    const selectable = bulkable(mode);
+    const selectable = bulkable(mode) || bulkWrite !== null;
     const chosen = [...selected.values()].filter((p) => !done[p.productId]);
     const gate = bulkGate({ selected: chosen.length, mode, categories: chosen.map((p) => p.categoryId) });
     const toggle = (p: GapProduct, on: boolean) => setSelected((s) => {
@@ -484,6 +501,7 @@ export function GapTable({ item, setError, onChanged }: {
             setSelected(new Map());
             categoryModal.hide();
             bulkAttributesModal.hide();
+            googleBulkModal.hide();
         }
     }
     function fixSelected() {
@@ -497,6 +515,10 @@ export function GapTable({ item, setError, onChanged }: {
         }
         else if (mode === 'attributes')
             bulkAttributesModal.show();
+        else if (mode === 'google') {
+            setGoogleBulkVersion((n) => n + 1);
+            googleBulkModal.show();
+        }
     }
     function pickCategory(c: Category) {
         if (bulkMode)
@@ -511,17 +533,20 @@ export function GapTable({ item, setError, onChanged }: {
         {selectable ? (<UI.Stack gap="small-200">
             <UI.Stack direction="inline" gap="base" alignItems="center">
               <UI.Text>{chosen.length > 0 ? `${fmtNumber(chosen.length)} selected` : 'Select products to fix several at once.'}</UI.Text>
-              <UI.Button variant="primary" disabled={!gate.allowed || busy !== null || undefined} loading={busy === 'bulk' || undefined} onClick={fixSelected}>
-                Fix selected
-              </UI.Button>
+              {bulkable(mode) ? (<UI.Button variant="primary" disabled={!gate.allowed || busy !== null || undefined} loading={busy === 'bulk' || undefined} onClick={fixSelected}>
+                  Fix selected
+                </UI.Button>) : null}
               {list.data && (list.data.hasMore || page > 0) ? (<UI.Button disabled={selectingAll || busy !== null || undefined} loading={selectingAll || undefined} onClick={() => void selectAll()}>
                   Select all with this problem
                 </UI.Button>) : null}
             </UI.Stack>
             {chosen.length >= BULK_SELECT_MAX ? <UI.Text color="subdued">{`One fix covers up to ${fmtNumber(BULK_SELECT_MAX)} products. Fix these, then select the rest.`}</UI.Text> : null}
-            {!gate.allowed && chosen.length > 0 && gate.reason ? <UI.Text color="subdued">{gate.reason}</UI.Text> : null}
+            {bulkable(mode) && !gate.allowed && chosen.length > 0 && gate.reason ? <UI.Text color="subdued">{gate.reason}</UI.Text> : null}
+            {bulkWrite === 'description' ? (<DescriptionBulk chosen={chosen} offer={list.data?.descriptionBulk ?? { price: null, hasPlan: null }} setError={setError} onStarted={() => setSelected(new Map())}/>) : bulkWrite === 'alt' ? (<AltBulk key={chosen.map((p) => p.productId).join(',')} chosen={chosen} setError={setError} onChanged={() => { setImagesVersion((v) => v + 1); onChanged(); }}/>) : null}
           </UI.Stack>) : null}
         <BatchProgress handle={batch} setError={setError}/>
+        
+        {mode === 'google' && batch.kind === 'apply' && batch.state?.status === 'done' && batch.state.counts.applied + batch.state.counts.unconfirmed > 0 ? (<UI.Text color="subdued">{GOOGLE_SAVED_NOTE}</UI.Text>) : null}
         <UI.Table variant="auto" loading={list.loading || undefined} paginate={list.data ? list.data.hasMore || page > 0 : undefined} hasNextPage={list.data?.hasMore || undefined} hasPreviousPage={page > 0 || undefined} onNextPage={() => setPage((n) => n + 1)} onPreviousPage={() => setPage((n) => Math.max(0, n - 1))}>
           <UI.SearchField slot="filters" label="Search these products" labelAccessibilityVisibility="exclusive" placeholder="Search by product title" value={query} onInput={(e) => setQuery(e.currentTarget.value)}/>
           <UI.TableHeaderRow>
@@ -618,7 +643,20 @@ export function GapTable({ item, setError, onChanged }: {
                         attributesModal.show();
                     }}>
                         Set details
-                      </UI.Button>) : mode === 'search' ? (<UI.Link href={searchHref('listings')}>Write it in SEO › Listings</UI.Link>) : (<AdminButton path={`/products/${String(p.productId).split('/').pop()}`} label="Edit product"/>)}
+                      </UI.Button>) : mode === 'google' ? (<UI.Button onClick={() => {
+                        setTarget(p);
+                        googleModal.show();
+                    }}>
+                        Set Google details
+                      </UI.Button>) : mode === 'brand' ? (<UI.Button onClick={() => {
+                        setTarget(p);
+                        brandModal.show();
+                    }}>
+                        Set brand
+                      </UI.Button>) : mode === 'search' ? (<UI.Link href={searchHref('listings')}>Write it in SEO › Listings</UI.Link>) : bulkWrite === 'description' && productNum(p.productId) ? (<UI.Stack direction="inline" gap="small-200" alignItems="center">
+                        <UI.Link href={contentItemHref('product', productNum(p.productId)!)}>Write it with AI</UI.Link>
+                        <AdminButton path={`/products/${String(p.productId).split('/').pop()}`} label="Edit product"/>
+                      </UI.Stack>) : (<AdminButton path={`/products/${String(p.productId).split('/').pop()}`} label="Edit product"/>)}
                   </UI.TableCell>
                 </UI.TableRow>);
         })}
@@ -631,7 +669,10 @@ export function GapTable({ item, setError, onChanged }: {
       <CategoryModal modal={categoryModal} heading={bulkMode ? `Choose one category for ${fmtCount(chosen.length, 'product', 'products')}` : `Category for ${target?.title ?? 'this product'}`} note={null} busy={busy !== null} onPick={pickCategory} error={modalError} onDismissError={() => setModalError(null)}/>
       <BarcodeModal modal={barcodeModal} product={target} onSaved={(r) => target && markDone(target.productId, r)} onMarked={() => { void list.reload(); onChanged(); }}/>
       <AttributesModal modal={attributesModal} product={target}/>
-      <ImagesModal modal={imagesModal} product={target} onChanged={onChanged}/>
+      <GoogleDetailsModal modal={googleModal} product={target} onSaved={(r) => target && markDone(target.productId, r)}/>
+      <BrandModal modal={brandModal} product={target} onSaved={(r) => target && markDone(target.productId, r)}/>
+      <GoogleBulkModal modal={googleBulkModal} version={googleBulkVersion} count={chosen.length} busy={busy === 'bulk'} onApply={(c) => void sendBulk('fixes/google-fields/bulk', chosen, (p) => ({ productId: p.productId, label: p.title ?? 'a product', values: c.values, copyOptions: c.copyOptions, replace: c.replace }), true)} error={modalError} onDismissError={() => setModalError(null)}/>
+      <ImagesModal modal={imagesModal} product={target} onChanged={onChanged} version={imagesVersion}/>
       <AttributeBulkModal modal={bulkAttributesModal} first={chosen[0] ?? null} count={chosen.length} busy={busy === 'bulk'} onApply={(key, valueId) => void sendBulk('fixes/attribute/bulk', chosen, (p) => ({ productId: p.productId, key, valueIds: [valueId], label: p.title ?? 'a product' }), true)} error={modalError} onDismissError={() => setModalError(null)}/>
     </UI.Section>);
 }

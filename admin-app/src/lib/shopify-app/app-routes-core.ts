@@ -84,6 +84,12 @@ export type AppPage = {
 } | {
     name: 'notifications';
 } | {
+    name: 'help';
+    reference: string | null;
+    from: string | null;
+} | {
+    name: 'report';
+} | {
     name: 'not-found';
 };
 export const APP_BASE = '/shopify';
@@ -100,6 +106,8 @@ export const APP_PATHS = {
     settings: '/shopify/settings',
     plan: '/shopify/settings/plan',
     notifications: '/shopify/notifications',
+    help: '/shopify/settings/help',
+    report: '/shopify/settings/report',
 } as const;
 export const NAV_ITEMS: ReadonlyArray<{
     href: string;
@@ -328,6 +336,13 @@ export function matchAppPath(pathname: string, search = '', opts: {
         return { name: 'store-setup' };
     if (a === 'settings' && b === 'changes' && segs.length === 2)
         return { name: 'changes' };
+    if (a === 'settings' && b === 'report' && segs.length === 2)
+        return { name: 'report' };
+    if (a === 'settings' && b === 'help' && segs.length === 2) {
+        const ref = (params.get('ref') ?? '').toLowerCase();
+        const from = params.get('from') ?? '';
+        return { name: 'help', reference: /^[0-9a-f]{6,32}$/.test(ref) ? ref : null, from: from.startsWith('/shopify') && from.length <= 200 && !/[\s<>"]/.test(from) ? from : null };
+    }
     if (a === 'notifications' && segs.length === 1)
         return { name: 'notifications' };
     return { name: 'not-found' };
@@ -362,7 +377,7 @@ export function dataPathsFor(page: AppPage, platform: 'shopify' | 'woocommerce' 
         case 'product-images':
             return page.product ? ['images/studio', productImagesDataPath(page.product, platform), 'plan'] : ['images/studio', STUDIO_GALLERY_PATH, 'images/suggestions', 'plan'];
         case 'product':
-            return [`catalogue/products/${page.num}`, 'plan'];
+            return [`catalogue/products/${page.num}`, `catalogue/products/${page.num}/live`, 'plan', productImagesDataPath(page.num, platform), `content/items/product/${page.num}`];
         case 'search':
             return page.tab === 'overview'
                 ? ['seo/overview', 'plan']
@@ -390,11 +405,15 @@ export function dataPathsFor(page: AppPage, platform: 'shopify' | 'woocommerce' 
         case 'blog-plan':
             return [`blog/plans/${page.briefId}`, 'plan'];
         case 'plan':
-            return ['plan'];
+            return ['plan', 'plan/schedule'];
         case 'settings':
-            return ['settings', 'settings/preferences', 'plan'];
+            return ['settings', 'settings/preferences', 'plan', 'partner'];
         case 'notifications':
             return ['notifications?filter=all', 'plan'];
+        case 'help':
+            return ['help', 'plan'];
+        case 'report':
+            return ['report', 'plan'];
         default:
             return ['plan'];
     }

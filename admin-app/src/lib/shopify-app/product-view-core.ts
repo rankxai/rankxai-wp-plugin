@@ -1,6 +1,6 @@
 import { CHANNEL_LABEL, GAP_META, STORE_LEVEL_BLOCKS, STORE_LEVEL_UNKNOWNS, type BlockCode, type Eligibility, type Gap, type GapCode, type GapGroup, type UnknownCode } from './catalogue-copy';
 import { channelLabelFor, gapCopyFor, type CataloguePlatform } from './woo-catalogue-copy';
-import { fixModeFor, type FixMode } from './fix-index-core';
+import { fixModeOn, type FixMode } from './fix-index-core';
 export type AiShoppingStatus = 'can_be_shown' | 'store_blocked' | 'cant_be_shown' | 'cant_tell';
 export const AI_SHOPPING_STATUS_LABEL: Record<AiShoppingStatus, string> = {
     can_be_shown: 'Can be shown',
@@ -95,7 +95,7 @@ export function gapViews(gaps: readonly Gap[] | null | undefined, platform: Cata
     const copy = gapCopyFor(platform);
     return (gaps ?? [])
         .filter((g): g is Gap => !!g && typeof g.code === 'string' && g.code in GAP_META)
-        .map((g) => ({ code: g.code, ...copy[g.code], group: GAP_META[g.code].group, mode: fixModeFor(g.code), detail: g.detail ?? null }))
+        .map((g) => ({ code: g.code, ...copy[g.code], group: GAP_META[g.code].group, mode: fixModeOn(g.code, platform), detail: g.detail ?? null }))
         .sort((a, b) => GAP_META[b.code].severity - GAP_META[a.code].severity || GROUP_ORDER[a.group] - GROUP_ORDER[b.group] || a.code.localeCompare(b.code));
 }
 export type ProductState = 'ready' | 'needs_fix' | 'cant_tell';

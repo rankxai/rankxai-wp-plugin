@@ -1,4 +1,4 @@
-export type FixMode = 'category' | 'barcode' | 'visibility' | 'attributes' | 'images' | 'search' | 'shopify';
+export type FixMode = 'category' | 'barcode' | 'visibility' | 'attributes' | 'images' | 'search' | 'google' | 'brand' | 'shopify';
 export function fixModeFor(code: string): FixMode {
     if (code === 'no_category' || code === 'category_too_broad' || code === 'category_archived')
         return 'category';
@@ -8,14 +8,22 @@ export function fixModeFor(code: string): FixMode {
         return 'visibility';
     if (code === 'attributes_missing')
         return 'attributes';
+    if (code === 'google_apparel_details_missing')
+        return 'google';
+    if (code === 'no_brand')
+        return 'brand';
     if (code === 'alt_text_missing' || code.startsWith('image_'))
         return 'images';
     if (code === 'seo_title_missing' || code === 'seo_description_missing')
         return 'search';
     return 'shopify';
 }
+export function fixModeOn(code: string, platform: 'shopify' | 'woocommerce'): FixMode {
+    const mode = fixModeFor(code);
+    return platform !== 'shopify' && mode === 'brand' ? 'shopify' : mode;
+}
 export function bulkable(mode: FixMode): boolean {
-    return mode === 'category' || mode === 'visibility' || mode === 'attributes';
+    return mode === 'category' || mode === 'visibility' || mode === 'attributes' || mode === 'google';
 }
 export interface BulkGate {
     allowed: boolean;

@@ -36,6 +36,21 @@ interface View {
         orders: number;
         revenue: number;
     };
+    agentic: {
+        orders: number;
+        revenue: number;
+        share: number;
+        channels: Array<{
+            name: string;
+            label: string;
+            orders: number;
+            revenue: number;
+        }>;
+    };
+    otherChannels: Array<{
+        name: string;
+        orders: number;
+    }>;
     direct: number;
     other: number;
     unknown: {
@@ -49,6 +64,7 @@ interface View {
         currency: string | null;
         assistant: string;
         paid: boolean;
+        via: 'inside' | 'visit';
         landingPath: string | null;
     }>;
     sample: {
@@ -59,6 +75,23 @@ interface View {
         cancelledSkipped: number;
     };
 }
+interface Products {
+    rows: Array<{
+        productGid: string;
+        title: string;
+        orders: number;
+        units: number;
+        inside: number;
+        visit: number;
+        questions: Array<{
+            id: string;
+            text: string;
+        }>;
+    }>;
+    ordersRead: number;
+    ordersCounted: number;
+    unlinkedLines: number;
+}
 type AiOrders = {
     state: 'not_granted' | 'not_approved';
     scope: string;
@@ -68,6 +101,7 @@ type AiOrders = {
     windowDays: number;
     measured: boolean;
     view: View;
+    products: Products | null;
     readAt: string;
     cached: boolean;
     limits: string[];
@@ -189,12 +223,34 @@ function Measured({ d, onRefresh, busy }: {
     }
     return (<>
       <UI.Grid gridTemplateColumns="repeat(auto-fit, minmax(200px, 1fr))" gap="base">
-        <MetricCard label="Orders from AI assistants" value={fmtNumber(v.ai.orders)} basis={`Of ${fmtCount(v.totals.orders, 'order', 'orders')} in the last ${d.windowDays} days`}/>
-        <MetricCard label="Sales from AI assistants" value={money(v.ai.revenue, cur)} basis={`Of ${money(v.totals.revenue, cur)} in total, after refunds`}/>
+        <MetricCard label="Orders after a visit from AI" value={fmtNumber(v.ai.orders)} basis={`Of ${fmtCount(v.totals.orders, 'order', 'orders')} in the last ${d.windowDays} days`}/>
+        <MetricCard label="Sales after a visit from AI" value={money(v.ai.revenue, cur)} basis={`Of ${money(v.totals.revenue, cur)} in total, after refunds`}/>
+        <MetricCard label="Bought inside an AI assistant" value={fmtNumber(v.agentic.orders)} basis={v.agentic.orders > 0 ? `${money(v.agentic.revenue, cur)}, through the assistant’s own checkout` : 'Through the assistant’s own checkout'}/>
         <MetricCard label="Share of all orders" value={fmtPercent(v.ai.share)} basis="Orders whose last visit came from an AI assistant"/>
       </UI.Grid>
 
-      <UI.Section heading="By assistant">
+      <UI.Section heading="Bought inside an AI assistant">
+        {v.agentic.channels.length === 0 ? (<UI.Paragraph>
+            {`None in the last ${d.windowDays} days. When a shopper buys inside ChatGPT, Gemini, Copilot or another assistant through Shopify’s agentic checkout, the order is placed through that assistant’s sales channel and is listed here.`}
+          </UI.Paragraph>) : (<UI.Table>
+            <UI.TableHeaderRow>
+              <UI.TableHeader listSlot="primary">Sales channel</UI.TableHeader>
+              <UI.TableHeader>Assistant</UI.TableHeader>
+              <UI.TableHeader format="numeric">Orders</UI.TableHeader>
+              <UI.TableHeader format="numeric">Sales</UI.TableHeader>
+            </UI.TableHeaderRow>
+            <UI.TableBody>
+              {v.agentic.channels.map((c) => (<UI.TableRow key={c.name}>
+                  <UI.TableCell>{c.name}</UI.TableCell>
+                  <UI.TableCell>{c.label}</UI.TableCell>
+                  <UI.TableCell>{fmtNumber(c.orders)}</UI.TableCell>
+                  <UI.TableCell>{money(c.revenue, cur)}</UI.TableCell>
+                </UI.TableRow>))}
+            </UI.TableBody>
+          </UI.Table>)}
+      </UI.Section>
+
+      <UI.Section heading="After a visit from an AI assistant">
         {v.assistants.length === 0 ? (<UI.Paragraph>{`No orders in the last ${d.windowDays} days came from a visit that started at an AI assistant.`}</UI.Paragraph>) : (<UI.Table>
             <UI.TableHeaderRow>
               <UI.TableHeader listSlot="primary">Assistant</UI.TableHeader>
@@ -226,13 +282,15 @@ function Measured({ d, onRefresh, busy }: {
               {v.recent.map((o) => (<UI.TableRow key={o.name}>
                   <UI.TableCell>{o.name}</UI.TableCell>
                   <UI.TableCell>{fmtDate(o.createdAt)}</UI.TableCell>
-                  <UI.TableCell>{o.paid ? `${o.assistant} (ad)` : o.assistant}</UI.TableCell>
+                  <UI.TableCell>{o.via === 'inside' ? `${o.assistant} (bought inside)` : o.paid ? `${o.assistant} (ad)` : o.assistant}</UI.TableCell>
                   <UI.TableCell>{o.landingPath ?? 'Not shown'}</UI.TableCell>
                   <UI.TableCell>{o.total === null ? 'Not recorded' : money(o.total, o.currency ?? cur)}</UI.TableCell>
                 </UI.TableRow>))}
             </UI.TableBody>
           </UI.Table>
         </UI.Section>) : null}
+
+      <ProductsSold products={d.products} windowDays={d.windowDays}/>
 
       <UI.Section heading="Where the other orders came from">
         <UI.Stack gap="base">
@@ -254,6 +312,10 @@ function Measured({ d, onRefresh, busy }: {
                 <UI.TableCell>Ads on an AI assistant</UI.TableCell>
                 <UI.TableCell>{fmtNumber(v.paidAi.orders)}</UI.TableCell>
               </UI.TableRow>
+              {v.otherChannels.map((c) => (<UI.TableRow key={`channel:${c.name}`}>
+                  <UI.TableCell>{`Sales channel: ${c.name}`}</UI.TableCell>
+                  <UI.TableCell>{fmtNumber(c.orders)}</UI.TableCell>
+                </UI.TableRow>))}
               <UI.TableRow>
                 <UI.TableCell>{v.unknown.pending > 0 ? 'Unknown (no visit recorded, or Shopify is still working it out)' : 'Unknown (no visit recorded)'}</UI.TableCell>
                 <UI.TableCell>{fmtNumber(v.unknown.orders)}</UI.TableCell>
@@ -275,4 +337,44 @@ function Measured({ d, onRefresh, busy }: {
         </UI.Stack>
       </UI.Section>
     </>);
+}
+function ProductsSold({ products, windowDays }: {
+    products: Products | null;
+    windowDays: number;
+}) {
+    if (!products) {
+        return (<UI.Section heading="Products AI sold">
+        <UI.Paragraph>The products on these orders could not be read just now. The order counts above still stand. Try Refresh in a minute.</UI.Paragraph>
+      </UI.Section>);
+    }
+    if (products.ordersCounted === 0)
+        return null;
+    return (<UI.Section heading="Products AI sold">
+      <UI.Stack gap="base">
+        {products.rows.length === 0 ? (<UI.Paragraph>The orders from AI in this period carry no product from your catalogue (custom items, or products since deleted).</UI.Paragraph>) : (<UI.Table>
+            <UI.TableHeaderRow>
+              <UI.TableHeader listSlot="primary">Product</UI.TableHeader>
+              <UI.TableHeader format="numeric">Orders from AI</UI.TableHeader>
+              <UI.TableHeader format="numeric">Units</UI.TableHeader>
+              <UI.TableHeader>Shown in AI answers to</UI.TableHeader>
+            </UI.TableHeaderRow>
+            <UI.TableBody>
+              {products.rows.map((r) => (<UI.TableRow key={r.productGid}>
+                  <UI.TableCell>{r.title}</UI.TableCell>
+                  <UI.TableCell>{r.inside > 0 ? `${fmtNumber(r.orders)} (${fmtNumber(r.inside)} bought inside)` : fmtNumber(r.orders)}</UI.TableCell>
+                  <UI.TableCell>{fmtNumber(r.units)}</UI.TableCell>
+                  <UI.TableCell>
+                    {r.questions.length === 0 ? (<UI.Text color="subdued">{`Not in the answers we checked in the last ${windowDays} days`}</UI.Text>) : (<UI.Stack gap="small-200">
+                        {r.questions.map((q) => (<UI.Link key={q.id} href={`/ai-visibility/questions/${q.id}`}>{q.text}</UI.Link>))}
+                      </UI.Stack>)}
+                  </UI.TableCell>
+                </UI.TableRow>))}
+            </UI.TableBody>
+          </UI.Table>)}
+        <UI.Text color="subdued">
+          {`From ${fmtCount(products.ordersRead, 'order', 'orders')} from AI (ads left out). An answer that showed a product may have shown your listing or another store’s; the order and the answer are observed together, not one causing the other.`}
+          {products.unlinkedLines > 0 ? ` ${fmtCount(products.unlinkedLines, 'line', 'lines')} with no product (a custom item, or a product since deleted) are not listed.` : ''}
+        </UI.Text>
+      </UI.Stack>
+    </UI.Section>);
 }

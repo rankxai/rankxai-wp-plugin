@@ -72,6 +72,42 @@ function ScanBody({ scan }: {
       {scan.state === 'measured' ? <UI.Text color="subdued">Checked {formatDate(scan.checkedAt)}.</UI.Text> : null}
     </UI.Stack>);
 }
+type AiOrdersHalf = {
+    state: 'not_applicable';
+} | {
+    state: 'waiting' | 'too_old' | 'not_granted' | 'unavailable';
+    sentence: string;
+} | {
+    state: 'not_enough';
+    total: number;
+    minimum: number;
+    sentence: string;
+} | {
+    state: 'counted';
+    days: number;
+    changed: {
+        before: number;
+        after: number;
+    };
+    unchanged: {
+        before: number;
+        after: number;
+    };
+    sentence: string;
+};
+function AiOrdersBody({ half }: {
+    half: AiOrdersHalf;
+}) {
+    if (half.state === 'not_applicable')
+        return null;
+    return (<UI.Stack gap="small-200">
+      <UI.Stack direction="inline" gap="base" alignItems="center">
+        <UI.Text type="strong">Orders from AI</UI.Text>
+        {half.state === 'counted' ? <UI.Badge tone="neutral">{`${fmtNumber(half.days)} days each side`}</UI.Badge> : half.state === 'waiting' || half.state === 'not_enough' ? <StatusBadge status="measuring"/> : null}
+      </UI.Stack>
+      <UI.Paragraph>{half.sentence}</UI.Paragraph>
+    </UI.Stack>);
+}
 const TONE: Record<'more' | 'less' | 'no_measurable_change', {
     label: string;
     tone: 'success' | 'warning' | 'neutral';
@@ -108,6 +144,7 @@ export function FixOutcome({ batchId }: {
     const res = useLoad<{
         outcome: Outcome;
         scan?: ScanOutcome | null;
+        aiOrders?: AiOrdersHalf | null;
     }>(open ? `changes/batches/${batchId}/outcome` : null);
     const scan = res.data?.scan;
     const outcome = res.data?.outcome;
@@ -131,6 +168,7 @@ export function FixOutcome({ batchId }: {
       {res.data ? (<UI.Stack gap="base">
           {res.data.scan ? <ScanBody scan={res.data.scan}/> : null}
           <OutcomeBody outcome={res.data.outcome}/>
+          {res.data.aiOrders ? <AiOrdersBody half={res.data.aiOrders}/> : null}
         </UI.Stack>) : null}
     </UI.Box>);
 }

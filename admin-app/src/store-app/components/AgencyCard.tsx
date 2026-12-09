@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, toastSuccess } from '../api';
-import { act, fieldError, useLoad, type PageError } from '../kit';
+import { act, fieldError, useLoad, type Load, type PageError } from '../kit';
 import { SkeletonSection } from './Status';
 import * as UI from '../ui';
 interface PartnerStatus {
@@ -15,16 +15,18 @@ interface PartnerStatus {
         confirmed: boolean;
     }>;
 }
-interface Partner {
+export interface Partner {
     status: PartnerStatus;
     isCollaborator: boolean;
     isOwner: boolean;
 }
-export function AgencyCard({ error, setError }: {
+export function AgencyCard({ error, setError, preloaded }: {
     error: PageError | null;
     setError: (e: PageError | null) => void;
+    preloaded?: Load<Partner>;
 }) {
-    const load = useLoad<Partner>('partner');
+    const own = useLoad<Partner>(preloaded ? null : 'partner');
+    const load = preloaded ?? own;
     const [code, setCode] = useState('');
     const [busy, setBusy] = useState(false);
     const [local, setLocal] = useState<Partner | null>(null);

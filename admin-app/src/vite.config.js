@@ -18,10 +18,35 @@ function wordpressReactOnly() {
         },
     };
 }
+const SOURCE_REPO = 'https://github.com/rankxai/rankxai-wp-plugin';
+function sourceNote(root, ids) {
+    const own = ids.filter((id) => path.isAbsolute(id) && !id.includes('node_modules'));
+    const named = own.slice(0, 3).map((id) => `admin-app/src/${path.relative(root, id).split(path.sep).join('/')}`);
+    const more = own.length - named.length;
+    const from = named.length ? `Built from ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}. ` : '';
+    return `/*! RankX AI store app. ${from}Full source: admin-app/src in this plugin and ${SOURCE_REPO} (npm ci && npm run build). */
+`;
+}
+function sourceNotes() {
+    return {
+        name: 'rankxai-source-notes',
+        generateBundle: {
+            order: 'post',
+            handler(_options, bundle) {
+                for (const file of Object.values(bundle)) {
+                    if (file.type === 'chunk')
+                        file.code = sourceNote(here, file.facadeModuleId ? [file.facadeModuleId] : file.moduleIds) + file.code;
+                    else if (file.fileName.endsWith('.css') && typeof file.source === 'string')
+                        file.source = sourceNote(here, []) + file.source;
+                }
+            },
+        },
+    };
+}
 export default defineConfig({
     root: here,
     base: './',
-    plugins: [react(), wordpressReactOnly()],
+    plugins: [react(), wordpressReactOnly(), sourceNotes()],
     resolve: {
         alias: [
             { find: /^react\/jsx-runtime$/, replacement: path.join(shims, 'jsx-runtime.ts') },

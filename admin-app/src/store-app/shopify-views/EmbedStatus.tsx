@@ -4,22 +4,38 @@ import { AdminLink } from '../kit';
 import { host } from '../host';
 import * as UI from '../ui';
 export type EmbedReading = EmbedStatus | 'checking';
+async function readEmbedStatus(): Promise<EmbedStatus> {
+    try {
+        if (host.appExtensions)
+            return embedStatusFromExtensions(await host.appExtensions(), null);
+    }
+    catch {
+    }
+    return 'unknown';
+}
+let primed: {
+    at: number;
+    reading: Promise<EmbedStatus>;
+} | null = null;
+const PRIMED_TTL_MS = 30000;
+export function primeEmbedStatus(): void {
+    if (!primed)
+        primed = { at: Date.now(), reading: readEmbedStatus() };
+}
+function takePrimed(): Promise<EmbedStatus> | null {
+    const p = primed;
+    primed = null;
+    return p && Date.now() - p.at <= PRIMED_TTL_MS ? p.reading : null;
+}
 export function useEmbedStatus(): EmbedReading {
     const [status, setStatus] = useState<EmbedReading>('checking');
     const [round, setRound] = useState(0);
     useEffect(() => {
         let cancelled = false;
-        void (async () => {
-            let next: EmbedStatus = 'unknown';
-            try {
-                if (host.appExtensions)
-                    next = embedStatusFromExtensions(await host.appExtensions(), null);
-            }
-            catch {
-            }
+        void (round === 0 ? (takePrimed() ?? readEmbedStatus()) : readEmbedStatus()).then((next) => {
             if (!cancelled)
                 setStatus(next);
-        })();
+        });
         return () => {
             cancelled = true;
         };

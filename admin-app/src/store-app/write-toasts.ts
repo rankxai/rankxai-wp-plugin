@@ -1,4 +1,4 @@
-import { batchTrigger, outcomeTrigger, shouldAskForReview, writeTrigger, type ReviewTrigger } from '@/lib/shopify-app/review-request-core';
+import { batchTrigger, outcomeTrigger, reportTrigger, shouldAskForReview, writeTrigger, type ReviewTrigger } from '@/lib/shopify-app/review-request-core';
 import { toastSuccess } from './api';
 import { host } from './host';
 const state = { askedThisSession: false };
@@ -17,6 +17,9 @@ export function askAfterBatch(kind: 'apply' | 'undo', counts: {
     failed: number;
 }): void {
     ask(batchTrigger(kind, counts));
+}
+export function askAfterReport(improved: boolean): void {
+    ask(reportTrigger(improved));
 }
 export function askAfterOutcome(o: {
     scanFixed: boolean;

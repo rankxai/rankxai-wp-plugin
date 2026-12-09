@@ -19,6 +19,8 @@ export const PAGE_LOADERS = {
     plan: () => import('./pages/Billing'),
     settings: () => import('./pages/Settings'),
     notifications: () => import('./pages/Notifications'),
+    help: () => import('./pages/Help'),
+    report: () => import('./pages/Report'),
 } as const;
 export type PageModuleName = keyof typeof PAGE_LOADERS;
 export function preloadPage(name: AppPage['name']): void {

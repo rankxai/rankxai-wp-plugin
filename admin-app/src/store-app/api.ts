@@ -10,6 +10,7 @@ export interface ApiResult<T> {
     code: string | null;
     remedy: string | null;
     field: string | null;
+    detail?: Record<string, unknown> | null;
 }
 let apiBase = '/api/shopify-app';
 export function setApiBase(base: string): void {
@@ -74,6 +75,7 @@ export async function api<T>(path: string, init: {
             code: json && typeof json.code === 'string' ? json.code : gatewayTimeout ? 'gateway_timeout' : null,
             remedy: json && typeof json.remedy === 'string' ? json.remedy : null,
             field: !ok && json && typeof json.field === 'string' ? json.field : null,
+            detail: !ok && json ? json : null,
         };
     }
     catch {

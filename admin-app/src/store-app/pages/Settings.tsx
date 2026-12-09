@@ -1,3 +1,4 @@
+import { creditOutlookSentence, type CreditOutlook } from '@/lib/shopify-app/credit-outlook-core';
 import { useState } from 'react';
 import { MARKETS_SCOPE_LINE } from '@/lib/shopify-app/language-notice-core';
 import { answerMarketNote } from '@/lib/ai/local-answer-markets';
@@ -12,7 +13,7 @@ import { SkeletonSection } from '../components/Status';
 import { PageColumns } from '../components/PageColumns';
 import * as UI from '../ui';
 import { AutoRedirectSetting } from '../redirect-writes';
-import { AgencyCard } from '../components/AgencyCard';
+import { AgencyCard, type Partner } from '../components/AgencyCard';
 interface Settings {
     store: {
         name: string | null;
@@ -50,6 +51,7 @@ interface Settings {
     checkForecast?: {
         perMonth: number;
         monthlyCredits: number;
+        outlook?: CreditOutlook;
     } | null;
     assistants?: Assistant[] | null;
 }
@@ -65,9 +67,13 @@ export function SettingsPage() {
     const prefs = useLoad<{
         preferences: Preferences;
     }>('settings/preferences');
-    const { ready: planReady } = usePlan();
+    const { ready: planReady, reload: reloadPlan } = usePlan();
+    const savedChecks = async () => {
+        await Promise.all([settings.reload(), reloadPlan()]);
+    };
+    const partner = useLoad<Partner>(platform === 'shopify' ? 'partner' : null);
     const [error, setError] = usePageError();
-    const ready = settled(settings) && settled(prefs) && planReady;
+    const ready = settled(settings) && settled(prefs) && planReady && (platform !== 'shopify' || settled(partner));
     const s = ready ? settings.data : null;
     return (<UI.Page heading="Settings" inlineSize="large">
       <ErrorBanner error={error ?? settings.error} onDismiss={error ? () => setError(null) : undefined}/>
@@ -76,13 +82,13 @@ export function SettingsPage() {
       {ready ? (<PageColumns main={<>
               
               {s ? <SettingsForm key={JSON.stringify([s.store.brandName, s.market])} s={s} error={error} setError={setError} onSaved={() => settings.reload()}/> : null}
-              {s ? <CheckFrequencySection key={String(s.checks?.days)} days={s.checks?.days ?? null} forecast={s.checkForecast ?? null} setError={setError} onSaved={() => settings.reload()}/> : null}
-              {s ? <AssistantsSection key={JSON.stringify(s.assistants ?? null)} assistants={s.assistants ?? null} setError={setError} onSaved={() => settings.reload()}/> : null}
-              {s ? <AiModeSection key={String(s.aiMode.enabled)} aiMode={s.aiMode} setError={setError} onSaved={() => settings.reload()}/> : null}
+              {s ? <CheckFrequencySection key={String(s.checks?.days)} days={s.checks?.days ?? null} forecast={s.checkForecast ?? null} setError={setError} onSaved={savedChecks}/> : null}
+              {s ? <AssistantsSection key={JSON.stringify(s.assistants ?? null)} assistants={s.assistants ?? null} setError={setError} onSaved={savedChecks}/> : null}
+              {s ? <AiModeSection key={String(s.aiMode.enabled)} aiMode={s.aiMode} setError={setError} onSaved={savedChecks}/> : null}
               {s ? <PreferencesSection prefs={prefs} setError={setError}/> : null}
             </>} side={<>
               <PlanSummary />
-              {platform === 'shopify' ? <AgencyCard error={error} setError={setError}/> : null}
+              {platform === 'shopify' ? <AgencyCard error={error} setError={setError} preloaded={partner}/> : null}
               
               <UI.Section heading="Changes">
                 <UI.Stack gap="small-200">
@@ -103,10 +109,14 @@ export function SettingsPage() {
               </UI.Section>
               
               <UI.Section heading="Help">
-                <UI.Paragraph>
-                  Questions, or something not working? Write to <UI.Link href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</UI.Link> and include the reference
-                  from any error message.
-                </UI.Paragraph>
+                <UI.Stack gap="small-200">
+                  <UI.Paragraph>
+                    Questions, or something not working? Write to <UI.Link href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</UI.Link> and include the reference
+                    from any error message.
+                  </UI.Paragraph>
+                  
+                  {platform === 'shopify' ? <GoButton href={APP_PATHS.help} label="Get help"/> : null}
+                </UI.Stack>
               </UI.Section>
             </>}/>) : null}
     </UI.Page>);
@@ -215,6 +225,7 @@ function CheckFrequencySection({ days, forecast, setError, onSaved }: {
     forecast: {
         perMonth: number;
         monthlyCredits: number;
+        outlook?: CreditOutlook;
     } | null;
     setError: (e: PageError | null) => void;
     onSaved: () => Promise<void>;
@@ -245,6 +256,8 @@ function CheckFrequencySection({ days, forecast, setError, onSaved }: {
             {`On this schedule your questions use about ${fmtNumber(forecast.perMonth)} credits a month, and your plan adds ${fmtNumber(forecast.monthlyCredits)}.`}
             {forecast.perMonth > forecast.monthlyCredits ? ' That is more than your plan adds, so scheduled checks stop when your credits run out. Check less often or stop some questions to keep them running.' : ''}
           </UI.Text>) : null}
+        
+        {forecast?.outlook && creditOutlookSentence(forecast.outlook, formatDate) ? <UI.Text>{creditOutlookSentence(forecast.outlook, formatDate)}</UI.Text> : null}
       </UI.Stack>
     </UI.Section>);
 }
@@ -298,6 +311,7 @@ function AiModeSection({ aiMode, setError, onSaved }: {
 interface Preferences {
     autoRedirectDeleted: boolean;
     weeklyEmail: boolean;
+    tipsEmails?: boolean;
 }
 function PreferencesSection({ prefs, setError }: {
     prefs: Load<{
@@ -327,6 +341,7 @@ function PreferencesSection({ prefs, setError }: {
             Every automatic change is listed in <UI.Link href={APP_PATHS.changes}>Changes</UI.Link>.
           </UI.Text>) : null}
         <UI.Checkbox label="Send me a weekly summary" details="Once a week: how many products AI shopping can show, what changed, and what to fix next." checked={p.weeklyEmail || undefined} disabled={busy || undefined} onChange={(e) => void change({ weeklyEmail: e.currentTarget.checked }, e.currentTarget.checked ? 'Weekly summary switched on' : 'Weekly summary switched off')}/>
+        {typeof p.tipsEmails === 'boolean' ? (<UI.Checkbox label="Send me tips and guides" details="A few short emails while you get started: the next step to take, and what your first results mean." checked={p.tipsEmails || undefined} disabled={busy || undefined} onChange={(e) => void change({ tipsEmails: e.currentTarget.checked }, e.currentTarget.checked ? 'Tips and guides switched on' : 'Tips and guides switched off')}/>) : null}
       </UI.Stack>
     </UI.Section>);
 }

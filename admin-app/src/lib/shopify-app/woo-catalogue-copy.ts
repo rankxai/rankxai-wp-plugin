@@ -43,6 +43,8 @@ export const WOO_GAP_COPY: Record<GapCode, {
     image_alt_duplicate: { title: 'Several images with the same alt text', fix: 'Give each image its own words, so each picture is described.' },
     image_filename_camera: { title: 'File names that do not describe the image', fix: 'WordPress cannot rename an uploaded file, so upload the image again under a name that says what it shows (for example blue-wool-runner.jpg), then replace it on the product.' },
     image_too_small: { title: 'Images too small to look sharp', fix: 'Upload a larger photo, at least 800 px on its longest side. From 31 January 2027 Google Shopping requires product images of at least 500 × 500 px.' },
+    google_apparel_details_missing: { title: 'Details Google asked for', fix: 'Google reported this product is missing details it needs (for clothing, shoes and accessories: the age group, gender, colour and size). Set them here: Google for WooCommerce sends them on its next sync.' },
+    google_channel_unavailable: { title: 'Not sent to Google', fix: 'This product is set not to be sent to Google. Edit the product in WordPress and, in the Google for WooCommerce box, set Channel visibility to “Sync and show”.' },
 };
 export function gapCopyFor(platform: CataloguePlatform): Record<GapCode, {
     title: string;

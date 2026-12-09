@@ -9,6 +9,7 @@ import { changeValueText } from '../change-text';
 import { BatchProgress, useBatch } from '../components/BatchProgress';
 import { SkeletonSection, StatusBadge, type StatusKey } from '../components/Status';
 import { FixOutcome } from './FixOutcome';
+import { useStore } from '../subscription-context';
 import * as UI from '../ui';
 interface Change {
     id: string;
@@ -73,6 +74,7 @@ function noOutcomeReason(changes: Change[]): string {
 }
 type View = 'fixes' | 'all';
 export function ChangesPage() {
+    const { platform } = useStore();
     const changes = useLoad<ChangeList>('changes');
     const data = changes.data;
     const [limit, setLimit] = useState(CHANGES_STEP);
@@ -111,6 +113,10 @@ export function ChangesPage() {
             batch.begin(r.data, 'undo');
     }
     return (<UI.Page heading="Changes" inlineSize="large">
+      
+      {platform === 'shopify' ? (<UI.Button slot="secondary-actions" href={APP_PATHS.report}>
+          Results report
+        </UI.Button>) : null}
       
       <BackLink href={APP_PATHS.settings} label="Settings"/>
       <ErrorBanner error={error ?? changes.error} onDismiss={error ? () => setError(null) : undefined}/>

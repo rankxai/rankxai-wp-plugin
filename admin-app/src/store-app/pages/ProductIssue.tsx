@@ -2,7 +2,8 @@ import { useStore } from '../subscription-context';
 import type { ReactNode } from 'react';
 import { APP_PATHS, searchHref } from '@/lib/shopify-app/app-routes-core';
 import { FIX_GUIDE, fixGuideFor } from '@/lib/shopify-app/product-detail-core';
-import { bulkable, fixModeFor } from '@/lib/shopify-app/fix-index-core';
+import { bulkable, fixModeOn } from '@/lib/shopify-app/fix-index-core';
+import { bulkWriteFor } from '@/lib/shopify-app/bulk-content-core';
 import type { GapCode } from '@/lib/shopify-app/catalogue-copy';
 import { fmtCount, fmtNumber } from '../format';
 import { isHiddenIssueCode, hiddenIssues, type HiddenIssueCode } from '@/lib/shopify-app/product-issues-core';
@@ -75,7 +76,7 @@ function IssueSummary({ item, checked }: {
     const { words, platform } = useStore();
     const group = GROUP[item.group] ?? null;
     const guide = item.code in FIX_GUIDE ? fixGuideFor(item.code as GapCode, platform) : null;
-    const mode = fixModeFor(item.code);
+    const mode = fixModeOn(item.code, platform);
     const share = checked && checked > 0 ? Math.min(1, item.products / checked) : null;
     return (<UI.Section>
       <UI.QueryContainer>
@@ -118,6 +119,8 @@ function IssueSummary({ item, checked }: {
                     {words.bulkTips[item.code]} <AdminLink path="/products">Open Products</AdminLink>
                   </UI.Text>) : null}
               </>) : null}
+            
+            {bulkWriteFor(item.code) === 'description' ? (<UI.Text>Or select products below and choose Write descriptions: each is written from the product’s own details, and you review every one before it is saved.</UI.Text>) : bulkWriteFor(item.code) === 'alt' ? (<UI.Text>Or select products below to write their images’ alt text together: you edit every one before it is saved, and can undo them all.</UI.Text>) : null}
           </UI.Stack>
         </UI.Grid>
       </UI.QueryContainer>

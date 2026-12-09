@@ -1,3 +1,4 @@
+import { creditOutlookSentence, outlookIsWarning } from '@/lib/shopify-app/credit-outlook-core';
 import { useState } from 'react';
 import { PRICES_IN_USD_NOTE, usdPerMonth } from '@/lib/shopify-app/subscription-copy-core';
 import { api } from '../api';
@@ -5,12 +6,24 @@ import { host } from '../host';
 import { APP_PATHS } from '@/lib/shopify-app/app-routes-core';
 import { usePlan, useStore } from '../subscription-context';
 import { fmtNumber, fmtCount } from '../format';
-import { BackLink, ErrorBanner, PagePrimaryAction, formatDate } from '../kit';
+import { BackLink, ErrorBanner, PagePrimaryAction, formatDate, useLoad } from '../kit';
 import { SkeletonSection } from '../components/Status';
 import { PageColumns } from '../components/PageColumns';
 import * as UI from '../ui';
 const money = usdPerMonth;
+interface PlanSchedule {
+    frequency: string;
+    days: number;
+    plans: Array<{
+        planCode: string;
+        monthlyCredits: number | null;
+        fullSchedule: number | null;
+        liveMonthlyCredits: number | null;
+    }>;
+    devStoreCap: number | null;
+}
 export function BillingPage() {
+    const schedule = useLoad<PlanSchedule>('plan/schedule');
     const { plan, error, planPageUrl, reload } = usePlan();
     const topPlanName = plan?.plans.slice().sort((a, b) => (b.priceMonthlyCents ?? 0) - (a.priceMonthlyCents ?? 0))[0]?.name ?? null;
     const onTopPlan = !!plan?.account?.planName && plan.account.planName === topPlanName;
@@ -69,6 +82,8 @@ export function BillingPage() {
                       {plan.credits.nextCreditDate ? `, next on ${formatDate(plan.credits.nextCreditDate)}` : ''}.
                     </UI.Text>) : null}
                   
+                  {plan.credits.outlook && creditOutlookSentence(plan.credits.outlook, formatDate) ? (<UI.Text type={outlookIsWarning(plan.credits.outlook) ? 'strong' : undefined}>{creditOutlookSentence(plan.credits.outlook, formatDate)}</UI.Text>) : null}
+                  
                   {plan.credits.asWork.length > 0 && plan.card.kind !== 'choose' && plan.card.kind !== 'free' ? (<UI.UnorderedList>
                       {plan.credits.asWork.map((w) => (<UI.ListItem key={w}>{w}</UI.ListItem>))}
                     </UI.UnorderedList>) : null}
@@ -90,6 +105,8 @@ export function BillingPage() {
                   <UI.TableHeader listSlot="secondary">Price</UI.TableHeader>
                   <UI.TableHeader listSlot="labeled">Products monitored</UI.TableHeader>
                   <UI.TableHeader listSlot="labeled">Questions per kind</UI.TableHeader>
+                  <UI.TableHeader listSlot="labeled">Credits a month</UI.TableHeader>
+                  <UI.TableHeader listSlot="labeled">{schedule.data ? `Every question checked ${schedule.data.frequency} uses` : 'Every question checked uses'}</UI.TableHeader>
                 </UI.TableHeaderRow>
                 <UI.TableBody>
                   
@@ -98,6 +115,8 @@ export function BillingPage() {
                       <UI.TableCell>$0</UI.TableCell>
                       <UI.TableCell>None</UI.TableCell>
                       <UI.TableCell>None</UI.TableCell>
+                      <UI.TableCell>None</UI.TableCell>
+                      <UI.TableCell>Not checked</UI.TableCell>
                     </UI.TableRow>) : null}
                   {plan.plans
                 .slice()
@@ -107,16 +126,32 @@ export function BillingPage() {
                         <UI.TableCell>{money(p.priceMonthlyCents)}</UI.TableCell>
                         <UI.TableCell>{p.maxProducts !== null ? fmtNumber(p.maxProducts) : 'Unlimited'}</UI.TableCell>
                         <UI.TableCell>{p.maxQuestions !== null ? fmtNumber(p.maxQuestions) : 'Unlimited'}</UI.TableCell>
+                        <UI.TableCell>{scheduleCell(schedule.data, p.planCode, 'monthlyCredits')}</UI.TableCell>
+                        <UI.TableCell>{scheduleCell(schedule.data, p.planCode, 'fullSchedule')}</UI.TableCell>
                       </UI.TableRow>))}
                 </UI.TableBody>
               </UI.Table>
-              {platform === 'shopify' ? <UI.Text color="subdued">{PRICES_IN_USD_NOTE}</UI.Text> : null}
-              <UI.Text color="subdued">
-                {platform === 'shopify'
-                ? 'Free checks your products for what AI shopping needs and fixes them one at a time. Paid plans also monitor products and track AI Shopping and AI answer questions (the limit applies to each kind), and include every feature. '
+              
+              <UI.Stack gap="small-200">
+                {platform === 'shopify' ? <UI.Text color="subdued">{PRICES_IN_USD_NOTE}</UI.Text> : null}
+                {schedule.data?.devStoreCap ? (<UI.Text color="subdued">
+                    {`This is a development store, so each plan adds at most ${fmtCount(schedule.data.devStoreCap, 'credit', 'credits')} a month here. On a live store a plan adds its full allowance: ${plan.plans
+                    .slice()
+                    .sort((a, b) => (a.priceMonthlyCents ?? 0) - (b.priceMonthlyCents ?? 0))
+                    .map((p) => {
+                    const live = schedule.data?.plans.find((r) => r.planCode === p.planCode)?.liveMonthlyCredits;
+                    return live ? `${p.name} ${fmtNumber(live)}` : null;
+                })
+                    .filter(Boolean)
+                    .join(', ')}.`}
+                  </UI.Text>) : null}
+                <UI.Text color="subdued">
+                  {platform === 'shopify'
+                ? 'Free checks your products for what AI shopping needs and fixes them, one at a time or many at once. Paid plans also monitor products and track AI Shopping and AI answer questions (the limit applies to each kind), and include every feature. Checking uses credits; how often is your choice in Settings, and checking less often uses fewer. '
                 : 'Plans differ in how many products RankX AI monitors and how many AI Shopping and AI answer questions it tracks (the limit applies to each kind). '}
-                {words.billing}
-              </UI.Text>
+                  {words.billing}
+                </UI.Text>
+              </UI.Stack>
             </UI.Section>
           </>} side={<>
             <UI.Section heading={plan.card.title}>
@@ -152,4 +187,11 @@ function UsageLine({ label, used, max }: {
 function firstCheckRecent(grantedAt: string): boolean {
     const t = Date.parse(grantedAt);
     return Number.isFinite(t) && Date.now() - t < 30 * 24 * 60 * 60 * 1000;
+}
+function scheduleCell(s: PlanSchedule | null, planCode: string, field: 'monthlyCredits' | 'fullSchedule'): string {
+    const row = s?.plans.find((p) => p.planCode === planCode);
+    const n = row?.[field] ?? null;
+    if (n === null)
+        return '–';
+    return field === 'fullSchedule' ? `About ${fmtCount(n, 'credit', 'credits')}` : fmtCount(n, 'credit', 'credits');
 }

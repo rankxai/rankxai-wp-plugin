@@ -1,4 +1,4 @@
-export type ReviewTrigger = 'verified_fix' | 'verified_batch' | 'positive_outcome';
+export type ReviewTrigger = 'verified_fix' | 'verified_batch' | 'positive_outcome' | 'report_improved';
 export interface ReviewAskState {
     askedThisSession: boolean;
 }
@@ -15,6 +15,9 @@ export function batchTrigger(kind: 'apply' | 'undo', counts: {
     failed: number;
 }): ReviewTrigger | null {
     return kind === 'apply' && counts.applied > 0 && counts.failed === 0 ? 'verified_batch' : null;
+}
+export function reportTrigger(improved: boolean): ReviewTrigger | null {
+    return improved ? 'report_improved' : null;
 }
 export function outcomeTrigger(o: {
     scanFixed: boolean;

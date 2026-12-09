@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { APP_PATHS, aiVisibilityHref, answerQuestionHref, shoppingQuestionHref } from '@/lib/shopify-app/app-routes-core';
+import { APP_PATHS, aiVisibilityHref, answerQuestionHref, searchHref, shoppingQuestionHref } from '@/lib/shopify-app/app-routes-core';
 import type { AssistantCheckStatus } from '@/lib/shopify-app/assistant-status';
 import { api, toastSuccess } from '../api';
 import { usePlan } from '../subscription-context';
-import { ErrorBanner, PagePrimaryAction, PricedButton, act, fieldError, formatDate, useLoad, usePagedRows, usePageError } from '../kit';
+import { ErrorBanner, PagePrimaryAction, PricedButton, act, fieldError, formatDate, useLoad, usePagedRows, usePageError, type Load } from '../kit';
 import { fmtNumber } from '../format';
 import { SkeletonSection } from '../components/Status';
 import { useModal } from '../components/FixModals';
@@ -61,6 +61,8 @@ export function ShopperQuestionsTab() {
     const [note, setNote] = useState<string | null>(null);
     const [text, setText] = useState('');
     const addModal = useModal('add-shopper-question');
+    const deleteModal = useModal('delete-shopper-question');
+    const [deleting, setDeleting] = useState<Question | null>(null);
     const mounted = useRef(true);
     useEffect(() => {
         mounted.current = true;
@@ -73,8 +75,9 @@ export function ShopperQuestionsTab() {
     const questionLock = plan?.locks.shoppingQuestions ?? plan?.locks.brandQuestions ?? null;
     const paged = usePagedRows(d?.questions ?? []);
     const price = checkPriceLine(d);
+    const suggestions = useLoad<Suggestions>('shopper-questions/suggestions');
     async function reloadAll() {
-        await Promise.all([data.reload(), answers.reload(), shopping.reload(), reloadPlan()]);
+        await Promise.all([data.reload(), answers.reload(), shopping.reload(), reloadPlan(), suggestions.reload()]);
     }
     async function addQuestion() {
         const t = text.trim();
@@ -126,6 +129,15 @@ export function ShopperQuestionsTab() {
             }
         }
         setNote('Some answers are still arriving. They appear here when they finish.');
+    }
+    async function deleteQuestion(q: Question) {
+        const r = await act(() => api(`shopper-questions/${q.id}`, { method: 'DELETE' }), (b) => setBusy(b ? `delete:${q.id}` : null), setError);
+        deleteModal.hide();
+        setDeleting(null);
+        if (r.ok) {
+            toastSuccess('Question deleted');
+            await reloadAll();
+        }
     }
     async function setChecking(q: Question, on: boolean) {
         const r = await act(() => api(`shopper-questions/${q.id}/${on ? 'resume' : 'stop'}`, { method: 'POST' }), (b) => setBusy(b ? `status:${q.id}` : null), setError);
@@ -204,6 +216,12 @@ export function ShopperQuestionsTab() {
                               <UI.Button variant="tertiary" disabled={busy !== null || undefined} loading={busy === `status:${q.id}` || undefined} onClick={() => void setChecking(q, !q.checking)}>
                                 {q.checking ? 'Pause' : 'Resume schedule'}
                               </UI.Button>
+                              <UI.Button variant="tertiary" tone="critical" disabled={busy !== null || undefined} loading={busy === `delete:${q.id}` || undefined} accessibilityLabel={`Delete the question: ${q.text}`} onClick={() => {
+                            setDeleting(q);
+                            deleteModal.show();
+                        }}>
+                                Delete
+                              </UI.Button>
                             </UI.Stack>
                           </UI.TableCell>
                         </UI.TableRow>);
@@ -222,8 +240,25 @@ export function ShopperQuestionsTab() {
                   </UI.Stack>))}
               </UI.Stack>
             </UI.Section>) : null}
+
+          <BuyerSuggestions load={suggestions} locked={!!questionLock} onUse={(t) => {
+                setText(t);
+                addModal.show();
+            }}/>
         </>) : null}
 
+      <UI.Modal id={deleteModal.id} heading="Delete this question?">
+        <UI.Stack gap="base">
+          <UI.Text>{deleting ? `“${deleting.text}”` : ''}</UI.Text>
+          <UI.Text>It stops being checked and leaves this list, which frees its place in your plan’s question limit. Answers already checked stay in your history.</UI.Text>
+        </UI.Stack>
+        <UI.Button slot="primary-action" tone="critical" disabled={!deleting || busy !== null || undefined} loading={!!deleting && busy === `delete:${deleting.id}` || undefined} onClick={() => deleting && void deleteQuestion(deleting)}>
+          Delete question
+        </UI.Button>
+        <UI.Button slot="secondary-actions" commandFor={deleteModal.id} command="--hide">
+          Cancel
+        </UI.Button>
+      </UI.Modal>
       <UI.Modal id={addModal.id} heading="Add a question">
         <UI.Stack gap="base">
           <ErrorBanner error={modalError} onDismiss={modalError ? () => setModalError(null) : undefined}/>
@@ -336,4 +371,66 @@ function ResultBadge({ label, text }: {
       <UI.Text color="subdued">{label}</UI.Text>
       <UI.Badge tone={tone}>{text.charAt(0).toUpperCase() + text.slice(1)}</UI.Badge>
     </UI.Stack>);
+}
+interface Suggestions {
+    suggestions: Array<{
+        text: string;
+        source: 'search_console' | 'chatgpt_searched' | 'category';
+        detail: string;
+    }>;
+    sources: {
+        searchConsole: 'read' | 'not_connected';
+        chatgptSearches: 'read' | 'unreadable';
+        categories: 'read' | 'none';
+    };
+}
+const SOURCE_LABEL: Record<Suggestions['suggestions'][number]['source'], string> = {
+    search_console: 'Google search',
+    chatgpt_searched: 'ChatGPT searched',
+    category: 'Your category',
+};
+function BuyerSuggestions({ load, locked, onUse }: {
+    load: Load<Suggestions>;
+    locked: boolean;
+    onUse: (text: string) => void;
+}) {
+    const d = load.data;
+    if (!d)
+        return null;
+    return (<UI.Section heading="Suggestions from your buyers">
+      <UI.Stack gap="base">
+        <UI.Text color="subdued">
+          What shoppers searched before reaching your products, and what ChatGPT searched while answering your questions. Each names what it is about
+          in your catalogue. Use one to edit it and add it; adding is free and counts toward your plan’s question limit.
+        </UI.Text>
+        {d.sources.searchConsole === 'not_connected' ? (<UI.Text color="subdued">
+            Connect Google Search Console to add what people search on Google before they reach your products. <UI.Link href={searchHref('google')}>Connect it in SEO › Google</UI.Link>
+          </UI.Text>) : null}
+        {d.suggestions.length === 0 ? (<UI.Paragraph>No new suggestions right now. They come from Google searches and from the searches ChatGPT runs when your questions are checked, so more appear as your questions are checked.</UI.Paragraph>) : (<UI.Table variant="auto">
+            <UI.TableHeaderRow>
+              <UI.TableHeader listSlot="primary">Question</UI.TableHeader>
+              <UI.TableHeader listSlot="labeled">Source</UI.TableHeader>
+              <UI.TableHeader listSlot="inline">Action</UI.TableHeader>
+            </UI.TableHeaderRow>
+            <UI.TableBody>
+              {d.suggestions.map((s) => (<UI.TableRow key={s.text}>
+                  <UI.TableCell>
+                    <UI.Stack gap="small-100">
+                      <UI.Text>{s.text}</UI.Text>
+                      <UI.Text color="subdued">{s.detail}</UI.Text>
+                    </UI.Stack>
+                  </UI.TableCell>
+                  <UI.TableCell>
+                    <UI.Badge tone="neutral">{SOURCE_LABEL[s.source]}</UI.Badge>
+                  </UI.TableCell>
+                  <UI.TableCell>
+                    <UI.Button variant="tertiary" disabled={locked || undefined} onClick={() => onUse(s.text)}>
+                      Use this
+                    </UI.Button>
+                  </UI.TableCell>
+                </UI.TableRow>))}
+            </UI.TableBody>
+          </UI.Table>)}
+      </UI.Stack>
+    </UI.Section>);
 }

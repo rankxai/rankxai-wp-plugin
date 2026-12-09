@@ -32,6 +32,11 @@ export function BlogWritePage({ topic: initialTopic, product }: {
     const { navigate } = useRouter();
     const [error, setError] = usePageError();
     const [busy, setBusy] = useState(false);
+    const [serverDuplicate, setServerDuplicate] = useState<{
+        id: string;
+        kind: 'article' | 'writing';
+        message: string;
+    } | null>(null);
     const [topic, setTopic] = useState(initialTopic ?? (product?.title ? `Is ${product.title} right for you?` : ''));
     const [length, setLength] = useState<'short' | 'standard' | 'long'>('standard');
     const [chosenType, setChosenType] = useState<StoreArticleType | null>(null);
@@ -75,7 +80,7 @@ export function BlogWritePage({ topic: initialTopic, product }: {
             setError({ message: words.pickerFailed, planLink: false });
         }
     }
-    async function start() {
+    async function start(anyway = false) {
         const ownerInput = {
             articleType,
             answers: STORE_ARTICLE_TYPE_COPY[articleType].questions.map((_, i) => (answers[articleType]?.[i] ?? '').trim()),
@@ -87,7 +92,17 @@ export function BlogWritePage({ topic: initialTopic, product }: {
         const r = await act(() => api<{
             briefId: string;
             imageRequested?: boolean;
-        }>('blog/articles', { method: 'POST', body: { topic: topic.trim(), lengthTier: length, ownerInput, mode, featuredImage } }), setBusy, setError);
+        }>('blog/articles', { method: 'POST', body: { topic: topic.trim(), lengthTier: length, ownerInput, mode, featuredImage, ...(anyway || duplicate ? { allowDuplicate: true } : {}) } }), setBusy, setError);
+        if (!r.ok && r.code === 'duplicate_topic') {
+            const existing = (r.detail?.existing ?? null) as {
+                id?: unknown;
+                kind?: unknown;
+            } | null;
+            setError(null);
+            setServerDuplicate(typeof existing?.id === 'string' ? { id: existing.id, kind: existing.kind === 'writing' ? 'writing' : 'article', message: r.error ?? 'You already have an article on this topic.' } : null);
+            return;
+        }
+        setServerDuplicate(null);
         if (r.ok && r.data) {
             const started = mode === 'guided' ? 'Research started. Your plan is ready to review in a few minutes.' : 'Writing started. It takes about 10 minutes.';
             toastSuccess(started);
@@ -108,11 +123,25 @@ export function BlogWritePage({ topic: initialTopic, product }: {
       {d ? (<PageColumns main={<>
               <UI.Section heading="Topic">
                 <UI.Stack gap="base">
-                  <UI.TextField label="Topic" labelAccessibilityVisibility="exclusive" placeholder="How to choose a ceramic mug that keeps coffee hot" value={topic} maxLength={200} error={fieldError(error, 'topic')} onInput={(e) => setTopic(e.currentTarget.value)}/>
+                  <UI.TextField label="Topic" labelAccessibilityVisibility="exclusive" placeholder="How to choose a ceramic mug that keeps coffee hot" value={topic} maxLength={200} error={fieldError(error, 'topic')} onInput={(e) => {
+                    const v = e.currentTarget.value;
+                    setTopic(v);
+                    setServerDuplicate(null);
+                }}/>
                   {duplicate ? (<UI.Banner tone="warning">
                       {`“${duplicate.title ?? 'An article'}” is already on your blog. `}
                       <UI.Link href={blogArticleHref(duplicate.id)}>Open it</UI.Link>
-                    </UI.Banner>) : null}
+                    </UI.Banner>) : serverDuplicate ? (<UI.Box padding="base" background="subdued" borderRadius="base">
+                      <UI.Stack gap="small-200">
+                        <UI.Text>{serverDuplicate.message}</UI.Text>
+                        <UI.Stack direction="inline" gap="small-200">
+                          {serverDuplicate.kind === 'article' ? (<UI.Button variant="secondary" onClick={() => navigate(blogArticleHref(serverDuplicate.id))}>Open it</UI.Button>) : (<UI.Button variant="secondary" onClick={() => navigate(APP_PATHS.blog)}>See it on the Blog page</UI.Button>)}
+                          <UI.Button variant="tertiary" disabled={busy || undefined} onClick={() => void start(true)}>
+                            {price === null ? 'Write another anyway' : `Write another anyway · ${creditsLabel(price)}`}
+                          </UI.Button>
+                        </UI.Stack>
+                      </UI.Stack>
+                    </UI.Box>) : null}
                   {writeLock ? <UI.Text color="subdued">{`${writeLock.reason}${writeLock.planNeeded ? ` Available on ${writeLock.planNeeded}.` : ''}`}</UI.Text> : null}
                 </UI.Stack>
               </UI.Section>

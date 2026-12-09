@@ -32,6 +32,10 @@ export type AdminTarget = {
     kind: 'site_visibility';
 } | {
     kind: 'reading';
+} | {
+    kind: 'google_channel';
+} | {
+    kind: 'google_channel_install';
 };
 export const WP_ADMIN_SCHEME = 'wp-admin://';
 export const SHOPIFY_ADMIN_SCHEME = 'shopify://admin';
@@ -72,6 +76,8 @@ const SHOPIFY: Record<AdminTarget['kind'], {
     settings: { path: () => '/settings', label: 'Settings' },
     site_visibility: { path: () => '/online_store/preferences', label: 'Online Store › Preferences' },
     reading: { path: () => null, label: '' },
+    google_channel: { path: () => null, label: '' },
+    google_channel_install: { path: () => null, label: '' },
 };
 const WOOCOMMERCE: Record<AdminTarget['kind'], {
     path: (id: string | null) => string | null;
@@ -92,6 +98,8 @@ const WOOCOMMERCE: Record<AdminTarget['kind'], {
     settings: { path: () => 'admin.php?page=wc-settings', label: 'WooCommerce › Settings' },
     site_visibility: { path: () => 'admin.php?page=wc-settings&tab=site-visibility', label: 'WooCommerce › Settings › Site visibility' },
     reading: { path: () => 'options-reading.php', label: 'Settings › Reading' },
+    google_channel: { path: () => 'admin.php?page=wc-admin&path=/google/dashboard', label: 'Marketing › Google for WooCommerce' },
+    google_channel_install: { path: () => 'plugin-install.php?s=Google%20for%20WooCommerce&tab=search&type=term', label: 'Plugins › Add New' },
 };
 export function adminLinkFor(platform: StorePlatformName, target: AdminTarget): string | null {
     const id = 'id' in target ? trailingId(target.id, REF_KINDS[target.kind]) : null;

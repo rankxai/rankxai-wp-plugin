@@ -40,7 +40,7 @@ Anything that uses credits shows its price first. With an SEO plugin, search tit
 
 = Source code and build =
 
-The store app runs from `admin-app/build`. Its full source is in `admin-app/src`, and at https://github.com/rankxai/rankxai-wp-plugin. With Node.js 20.19+ or 22.12+, run `npm ci && npm run build` in `admin-app/src`: `package-lock.json` pins the tools, so the output in `dist/wordpress/assets` matches `admin-app/build/assets` byte for byte, and `admin-app/build/store-app.asset.php` names the entry file and stylesheet from `dist/wordpress/.vite/manifest.json` (its `version` is the first 12 characters of that manifest's SHA-256). The crawler address ranges in `includes/data/crawler-ranges.php` are built from each operator's public list by `build-crawler-ranges.mjs` in the repository.
+The store app runs from `admin-app/build`. Its full source is in `admin-app/src`, and at https://github.com/rankxai/rankxai-wp-plugin. The first line of each built file names its source files. With Node.js 20.19+ or 22.12+, run `npm ci && npm run build` in `admin-app/src`: `package-lock.json` pins the tools, so the output in `dist/wordpress/assets` matches `admin-app/build/assets` byte for byte, and `admin-app/build/store-app.asset.php` names the entry file and stylesheet from `dist/wordpress/.vite/manifest.json` (`version` is the first 12 characters of its SHA-256). The crawler address ranges in `includes/data/crawler-ranges.php` are built from each operator's public list by `build-crawler-ranges.mjs` in the repository.
 
 == Installation ==
 

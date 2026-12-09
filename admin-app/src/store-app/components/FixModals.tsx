@@ -22,6 +22,7 @@ export interface WriteResult {
     message: string;
     changeId: string | null;
     batchId: string | null;
+    stillMissing?: string[];
 }
 export interface Category {
     id: string;
@@ -116,20 +117,28 @@ type Variant = {
 const variantsOf = (v: Variant[] | {
     nodes: Variant[];
 }): Variant[] => (Array.isArray(v) ? v : v.nodes);
-function NoBarcodeChoice({ productId, marked, onMarked }: {
+function NoBarcodeChoice({ productId, label, marked, onMarked }: {
     productId: string;
+    label: string;
     marked: boolean;
     onMarked?: () => void;
 }) {
+    const { platform, words } = useStore();
     const [on, setOn] = useState(marked);
     const [busy, setBusy] = useState(false);
     const [error, setError] = usePageError();
+    const [google, setGoogle] = useState<string | null>(null);
     async function save(next: boolean) {
         const r = await act(() => api<{
             noBarcode: boolean;
-        }>('fixes/no-barcode', { method: 'POST', body: { productId, on: next } }), setBusy, setError);
+            google?: {
+                verdict: string;
+                message: string;
+            } | null;
+        }>('fixes/no-barcode', { method: 'POST', body: { productId, on: next, label } }), setBusy, setError);
         if (r.ok) {
             setOn(next);
+            setGoogle(r.data?.google?.message ?? null);
             toastSuccess(next ? 'Marked as having no barcode' : 'Mark removed');
             onMarked?.();
         }
@@ -139,6 +148,8 @@ function NoBarcodeChoice({ productId, marked, onMarked }: {
       <UI.Text color="subdued">
         {on ? 'Marked as having no barcode, so it is not listed as missing one.' : 'Handmade and own-brand products often have no barcode. If this one has none, say so and it stops being listed.'}
       </UI.Text>
+      {platform === 'shopify' ? (<UI.Text color="subdued">Marking it also saves the product as a custom product in your store, which Google’s channel reads, so Google stops asking for its barcode. Removing the mark clears that again.</UI.Text>) : (<UI.Text color="subdued">{`The mark is kept in this app. ${words.googleChannel} has no setting for a product without a barcode, so Google may still ask for one: a brand and the maker’s part number, set in the product’s Google details, are what Google takes instead.`}</UI.Text>)}
+      {google ? <UI.Text color="subdued">{google}</UI.Text> : null}
       <UI.Stack direction="inline">
         <UI.Button variant="tertiary" disabled={busy || undefined} loading={busy || undefined} onClick={() => void save(!on)}>
           {on ? 'Remove the mark' : 'This product has no barcode'}
@@ -184,7 +195,7 @@ function BarcodeForm({ productId, label, onSaved, onMarked }: {
         </UI.Stack>))}
       {product.data.variantsNote ? <UI.Text color="subdued">{product.data.variantsNote}</UI.Text> : null}
       <UI.Text color="subdued">The barcode printed on the product or its packaging (UPC, EAN or ISBN). We check the last digit before saving.</UI.Text>
-      <NoBarcodeChoice productId={productId} marked={product.data.noBarcode === true} onMarked={onMarked}/>
+      <NoBarcodeChoice productId={productId} label={label} marked={product.data.noBarcode === true} onMarked={onMarked}/>
     </UI.Stack>);
 }
 interface Attribute {

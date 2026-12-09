@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { aiVisibilityHref } from '@/lib/shopify-app/app-routes-core';
+import { aiVisibilityHref, productHref, productIssueHref } from '@/lib/shopify-app/app-routes-core';
+import type { WhyNotMe } from '@/lib/shopify-app/why-not-me-core';
 import { formatPrice } from '@/lib/shopping/catalogue-display';
 import { rivalPriceSentence, type RivalPriceRange } from '@/lib/shopping/rival-price-core';
 import { api, toastSuccess } from '../api';
@@ -85,6 +86,7 @@ interface Detail {
         assistantAnswers: number;
         shownProductIds: string[];
     } | null;
+    whyNotMe?: WhyNotMe | null;
 }
 interface ShoppingSummary {
     products: {
@@ -279,6 +281,8 @@ export function ShoppingQuestionPage({ id }: {
               </UI.Stack>
             </UI.Section>) : null}
 
+          {d.whyNotMe ? <WhyNotMeSection w={d.whyNotMe}/> : null}
+
           
           {d.twinBrandId ? <TwinAnswers brandId={d.twinBrandId}/> : null}
 
@@ -456,4 +460,60 @@ export function ShoppingQuestionPage({ id }: {
             </UI.Section>) : null}
         </UI.Stack>) : null}
     </UI.Page>);
+}
+function WhyNotMeSection({ w }: {
+    w: WhyNotMe;
+}) {
+    const tone = w.verdict === 'shown' ? 'success' : w.verdict === 'not_shown' ? 'warning' : 'neutral';
+    const badge = w.verdict === 'shown' ? 'Shown' : w.verdict === 'not_shown' ? 'Not shown' : 'Not enough checks to say';
+    return (<UI.Section heading="Why not me?">
+      <UI.Stack gap="base">
+        <UI.Stack direction="inline" gap="base" alignItems="center">
+          <UI.Badge tone={tone}>{badge}</UI.Badge>
+          <UI.Text>{w.sentence}</UI.Text>
+        </UI.Stack>
+        {w.verdict === 'not_shown' && w.winners.length > 0 ? (<UI.Table variant="auto">
+            <UI.TableHeaderRow>
+              <UI.TableHeader listSlot="primary">Shown instead</UI.TableHeader>
+              <UI.TableHeader listSlot="labeled">Store</UI.TableHeader>
+              <UI.TableHeader listSlot="labeled">Price</UI.TableHeader>
+              <UI.TableHeader listSlot="labeled">Reviews</UI.TableHeader>
+            </UI.TableHeaderRow>
+            <UI.TableBody>
+              {w.winners.map((x, i) => (<UI.TableRow key={`${x.title}-${i}`}>
+                  <UI.TableCell>{`${x.title} (${x.surfaceLabel})`}</UI.TableCell>
+                  <UI.TableCell>{x.seller ?? 'Not named'}</UI.TableCell>
+                  <UI.TableCell>{x.price ?? 'Not shown'}</UI.TableCell>
+                  <UI.TableCell>{x.rating ?? 'None shown'}</UI.TableCell>
+                </UI.TableRow>))}
+            </UI.TableBody>
+          </UI.Table>) : null}
+        {w.verdict === 'not_shown' && w.product ? (<>
+            <UI.Text type="strong">{`Your product: ${w.product.title}`}</UI.Text>
+            <UI.Table variant="auto">
+              <UI.TableHeaderRow>
+                <UI.TableHeader listSlot="primary">What we compared</UI.TableHeader>
+                <UI.TableHeader listSlot="labeled">Yours</UI.TableHeader>
+                <UI.TableHeader listSlot="labeled">Shown instead</UI.TableHeader>
+                <UI.TableHeader listSlot="inline">Fix</UI.TableHeader>
+              </UI.TableHeaderRow>
+              <UI.TableBody>
+                {w.rows.map((r) => (<UI.TableRow key={r.key}>
+                    <UI.TableCell>{r.differs ? <UI.Stack direction="inline" gap="small-200" alignItems="center"><UI.Text>{r.label}</UI.Text><UI.Badge tone="warning">Differs</UI.Badge></UI.Stack> : r.label}</UI.TableCell>
+                    <UI.TableCell>{r.yours}</UI.TableCell>
+                    <UI.TableCell>{r.theirs}</UI.TableCell>
+                    <UI.TableCell>{r.fixCodes[0] ? <UI.Link href={productIssueHref(r.fixCodes[0])}>Fix (free)</UI.Link> : null}</UI.TableCell>
+                  </UI.TableRow>))}
+              </UI.TableBody>
+            </UI.Table>
+            {w.fixes.length > 0 && w.product.ref ? (<UI.Stack direction="inline" gap="base" alignItems="center">
+                <UI.Button variant="primary" href={productHref(w.product.ref)}>
+                  {`Fix these (${w.fixes.length})`}
+                </UI.Button>
+                <UI.Text color="subdued">Opens your product with each fix listed. Product fixes are free.</UI.Text>
+              </UI.Stack>) : null}
+            <UI.Text color="subdued">Observed side by side from the checks we stored. A difference is not a proven reason: answers change from one check to the next.</UI.Text>
+          </>) : null}
+      </UI.Stack>
+    </UI.Section>);
 }

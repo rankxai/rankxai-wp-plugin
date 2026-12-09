@@ -39,6 +39,7 @@ interface StoreKnowledge {
     assistants: string[];
     checkPrice: number | null;
     freeAvailable: boolean;
+    freeNote?: string | null;
     schedule: string | null;
     hasPlan: boolean;
     started: boolean;
@@ -137,17 +138,20 @@ export function StoreKnowledgeTab() {
       <UI.Button variant="primary" disabled={busy || undefined} loading={busy || undefined} onClick={() => void ask()}>
         Ask now, free
       </UI.Button>
-    </UI.Stack>) : (<PricedButton label={d.started ? 'Ask again' : 'Ask now'} credits={d.checkPrice} lock={access} busy={busy} onClick={() => void ask()}/>);
+    </UI.Stack>) : (<PricedButton label={d.lastCheckedAt ? 'Ask again' : 'Ask now'} credits={d.checkPrice} lock={access} busy={busy} onClick={() => void ask()}/>);
     return (<UI.Stack gap="base">
       <ErrorBanner error={error} onDismiss={() => setError(null)}/>
       <UI.Section heading={`What AI tells shoppers about ${brand}`}>
         <UI.Stack gap="base">
           {!d.started ? (<UI.Paragraph>
-              {`A shopper who finds your store asks AI about it by name: what it is, and what customers say about it. Ask ${list(d.assistants)} and see what they tell shoppers, and anything they get wrong.${d.freeAvailable ? ' The first time is free.' : ''}`}
+              {`A shopper who finds your store asks AI about it by name: what it is, and what customers say about it. Ask ${list(d.assistants)} and see what they tell shoppers, and anything they get wrong.${d.freeAvailable ? ' The first time is free.' : d.freeNote ? ` ${d.freeNote}` : ''}`}
             </UI.Paragraph>) : (<UI.Paragraph>
               {d.lastCheckedAt
                 ? `We asked ${list(d.assistants)} about ${brand} on ${formatDate(d.lastCheckedAt)}. ${bad.length === 0 ? 'Nothing needs a look.' : `${bad.length} ${bad.length === 1 ? 'thing needs' : 'things need'} a look`}${bad.length > 0 && good.length > 0 ? `, and ${good.length} ${good.length === 1 ? 'answer looks' : 'answers look'} right.` : bad.length > 0 ? '.' : ''}`
-                : `Asking ${list(d.assistants)} about ${brand}. Their answers appear here as they arrive.`}
+                : d.checking
+                    ? `Asking ${list(d.assistants)} about ${brand}. Their answers appear here as they arrive.`
+                    :
+                        `Not asked yet. Ask ${list(d.assistants)} what ${d.assistants.length === 1 ? 'it tells' : 'they tell'} shoppers about ${brand}.${d.freeAvailable ? ' The first time is free.' : d.freeNote ? ` ${d.freeNote}` : ''}`}
             </UI.Paragraph>)}
           {bad.length > 0 ? (<UI.UnorderedList>
               {bad.slice(0, 8).map((f, i) => (<UI.ListItem key={i}>{f.text}</UI.ListItem>))}

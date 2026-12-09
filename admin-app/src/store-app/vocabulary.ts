@@ -27,6 +27,9 @@ export interface StoreWords {
     files: string;
     filesPlace: string;
     renameImage: string;
+    googleChannel: string;
+    googleChannelPath: string;
+    vendorLabel: string;
 }
 const SHOPIFY: StoreWords = {
     platform: 'Shopify',
@@ -55,6 +58,9 @@ const SHOPIFY: StoreWords = {
     files: 'Files',
     filesPlace: 'Content › Files',
     renameImage: 'In Content › Files, open the image and change its URL handle. The image then moves to a new web address, so copies of the old one elsewhere, such as in emails, stop showing it.',
+    googleChannel: 'Google & YouTube',
+    googleChannelPath: '/apps/google',
+    vendorLabel: 'Vendor',
     bulkTips: {
         not_published: 'Many at once: tick them in your products list and use its bulk actions to include them in Online Store.',
         not_active: 'Many at once: tick them in your products list and choose Set as active from its bulk actions.',
@@ -87,6 +93,9 @@ const WOOCOMMERCE: StoreWords = {
     files: 'Media Library',
     filesPlace: 'Media › Library',
     renameImage: 'WordPress cannot rename an uploaded file, so upload the image again under that name, then replace it on the product.',
+    googleChannel: 'Google for WooCommerce',
+    googleChannelPath: 'wp-admin://admin.php?page=wc-admin&path=/google/product-feed',
+    vendorLabel: 'Brand',
     bulkTips: {},
 };
 export function wordsFor(platform: StorePlatformName): StoreWords {

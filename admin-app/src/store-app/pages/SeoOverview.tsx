@@ -66,6 +66,8 @@ export interface SeoOverviewData {
         key: string;
         label: string;
         score: number | null;
+        status: AreaStatus;
+        statusLabel: string;
         line: string;
         href: string;
         measures: string;
@@ -142,6 +144,8 @@ const SEVERITY: Record<Severity, {
     nice: { label: 'Nice to have', tone: 'info' },
 };
 const BAND_TONE = { needs_work: 'warning', fair: 'caution', good: 'success', excellent: 'success' } as const;
+type AreaStatus = 'good' | 'some_work' | 'needs_work' | 'not_checked' | 'blocked';
+const AREA_TONE: Record<AreaStatus, 'success' | 'caution' | 'warning' | 'neutral'> = { good: 'success', some_work: 'caution', needs_work: 'warning', not_checked: 'neutral', blocked: 'warning' };
 const plural = (n: number, one: string, many: string) => `${fmtNumber(n)} ${n === 1 ? one : many}`;
 const actionLabel = (a: Action) => (a.credits === null ? a.label : `${a.label} · ${creditsLabel(a.credits)}`);
 function Meter({ value, faint = false }: {
@@ -401,16 +405,16 @@ function Areas({ d }: {
     const { navigate } = useRouter();
     return (<UI.Section heading="Areas">
       <UI.Stack gap="small-200">
-        <UI.Text color="subdued">Each area is scored on its own. Open one to see what it measures and fix it.</UI.Text>
+        <UI.Text color="subdued">The score above counts only problems that must be fixed. These areas show everything else worth improving. Open one to see what it measures and fix it.</UI.Text>
         {(d.areas ?? []).map((a, i) => (<UI.Stack key={a.key} gap="small-200">
             {i > 0 ? <UI.Divider /> : null}
-            <UI.Clickable onClick={() => (isAdminLink(a.href) ? openAdmin(a.href) : navigate(a.href))} accessibilityLabel={`${a.label}: ${a.score === null ? 'not checked' : `${a.score} out of 100`}. ${a.line} It measures: ${a.measures}`}>
+            <UI.Clickable onClick={() => (isAdminLink(a.href) ? openAdmin(a.href) : navigate(a.href))} accessibilityLabel={`${a.label}: ${a.statusLabel}. ${a.line} It measures: ${a.measures}`}>
               <UI.Stack gap="small-100">
                 <UI.Stack direction="inline" gap="small-200" alignItems="center" justifyContent="space-between">
                   <UI.Text type="strong">{a.label}</UI.Text>
-                  <UI.Text>{a.score === null ? 'Not checked' : `${a.score}/100`}</UI.Text>
+                  
+                  <UI.Badge tone={AREA_TONE[a.status]}>{a.statusLabel}</UI.Badge>
                 </UI.Stack>
-                {a.score !== null ? <Meter value={a.score}/> : null}
                 <UI.Text color="subdued">{a.line}</UI.Text>
               </UI.Stack>
             </UI.Clickable>

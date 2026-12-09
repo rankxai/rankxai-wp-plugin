@@ -65,4 +65,6 @@ const WOO_STORE_SETTING: Record<string, AdminTarget> = {
     search_engines_discouraged: { kind: 'reading' },
     policy_missing: { kind: 'policies' },
     policy_unread: { kind: 'policies' },
+    google_account_issues: { kind: 'google_channel' },
+    google_channel_missing: { kind: 'google_channel_install' },
 };

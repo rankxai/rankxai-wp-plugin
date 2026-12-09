@@ -83,7 +83,7 @@ export const FIX_GUIDE: Record<GapCode, FixGuide> = {
     gtin_invalid: { section: 'variants', place: HERE, steps: [] },
     gtin_duplicate: { section: 'variants', place: HERE, steps: [] },
     gtin_unchecked: { section: 'variants', place: HERE, steps: [] },
-    no_brand: { section: 'organization', place: PRODUCT, steps: ['Under Product organization, enter the brand in Vendor.', 'Save.'] },
+    no_brand: { section: 'organization', place: HERE, steps: [] },
     description_short: { section: 'description', place: PRODUCT, steps: [`Under Description, write at least ${MIN_DESCRIPTION_WORDS} words: what it is, who it is for, what it is made of, and how it is used.`, 'Save.'] },
     options_unnamed: { section: 'variants', place: PRODUCT, steps: ['Under Variants, edit each option and give it a name such as Size or Colour.', 'Save.'] },
     split_variants: { section: 'variants', place: { kind: 'admin', path: '/apps/agentic', label: 'Open Sales channels › Agentic' }, steps: ['Make these products variants of one product, or map them under Catalog Mapping.'] },
@@ -94,9 +94,13 @@ export const FIX_GUIDE: Record<GapCode, FixGuide> = {
     image_alt_duplicate: { section: 'media', place: HERE, steps: [] },
     image_filename_camera: { section: 'media', place: { kind: 'admin', path: '/content/files', label: 'Open Content › Files' }, steps: ['Open the image and change its name to say what it shows.', 'Save.'] },
     image_too_small: { section: 'media', place: PRODUCT, steps: ['Under Media, upload a larger photo, at least 800 px on its longest side.', 'Save.'] },
+    google_apparel_details_missing: { section: 'variants', place: HERE, steps: [] },
+    google_channel_unavailable: { section: 'status', place: PRODUCT, steps: ['Under Publishing on the right, choose Manage, tick Google & YouTube and confirm.', 'Save.'] },
 };
 export function fixGuideFor(code: GapCode, platform: StorePlatformName): FixGuide {
     const base = FIX_GUIDE[code];
+    if (platform === 'woocommerce' && code === 'no_brand')
+        return { section: base.section, place: PRODUCT, steps: ['Make the change above on the product’s edit page.', 'Choose Update.'] };
     if (platform !== 'woocommerce' || base.place.kind === 'here')
         return base;
     return { section: base.section, place: PRODUCT, steps: ['Make the change above on the product’s edit page.', 'Choose Update.'] };

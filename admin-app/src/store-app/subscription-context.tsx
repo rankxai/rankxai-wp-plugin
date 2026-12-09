@@ -1,3 +1,4 @@
+import type { CreditOutlook } from '@/lib/shopify-app/credit-outlook-core';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { settled, useLoad, type LockInfo } from './kit';
 import { host } from './host';
@@ -49,6 +50,7 @@ export interface PlanData {
         low: boolean;
         paused: boolean;
         asWork: string[];
+        outlook?: CreditOutlook;
     } | null;
     firstCheck: {
         line: string;
