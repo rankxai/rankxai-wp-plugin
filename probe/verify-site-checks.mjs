@@ -10,6 +10,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { cliContainer, wpContainer } from './containers.mjs'
+import { formNonce, hasInput } from './html.mjs'
 
 const BASE = process.env.WP_BASE ?? 'http://localhost:8888'
 const MARK = `rx-p2-${Date.now()}`
@@ -136,7 +137,7 @@ async function run() {
     const html = await checksPage(jar)
     if (!html.includes('Broken internal links')) console.log(`  (diagnostic) the page said: ${html.replace(/\s+/g, ' ').slice(html.indexOf('rankxai-page'), html.indexOf('rankxai-page') + 600)}`)
     check(html.includes('Broken internal links') && html.includes(`<code>/${MARK}-missing/</code>`), 'the broken link is on the page')
-    check(html.includes('name="action" value="rankxai_add_redirect"'), 'with an "Add redirect" form')
+    check(hasInput(html, 'action', 'rankxai_add_redirect'), 'with an "Add redirect" form')
     check(html.includes('Links through a redirect') && html.includes('Point them straight at the final page'), 'the redirected link has its own card, worded as an improvement')
     check(html.includes('Pages few links point to') && html.includes('No link, or only one, was found to these pages in your content or menus.'), 'orphans and one-link pages together are worded as "no link, or one, that we could see"')
     check(html.includes('Archives and the shop still list these'), 'posts are never called orphans')
@@ -202,7 +203,7 @@ async function run() {
     console.log('\n== G  DISABLE_WP_CRON ==')
     wp('option', 'update', 'rankxai_probe_disable_cron', '1')
     const before = await checksPage(jar)
-    const nonce = /name="action" value="rankxai_scan_now"[^]*?name="_wpnonce" value="([a-f0-9]+)"/.exec(before)?.[1] ?? ''
+    const nonce = formNonce(before, 'action', 'rankxai_scan_now') ?? ''
     const res = await http(`${BASE}/wp-admin/admin-post.php`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: jar }, body: new URLSearchParams({ action: 'rankxai_scan_now', _wpnonce: nonce }) })
     check(res.status === 302, `"Scan now" accepts the request (${res.status})`)
     await new Promise((r) => setTimeout(r, 4000))

@@ -7,6 +7,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { cliContainer } from './containers.mjs'
+import { linkText, tags } from './html.mjs'
 
 const BASE = process.env.WP_BASE ?? 'http://localhost:8888'
 const COUNT = 610
@@ -83,7 +84,7 @@ try {
   const last = await storePage(cookie, `&rankxai-page=${pages}`)
   check('the last page shows products too', last.includes(`Page ${pages} of ${pages}`) && last.includes('Check probe'))
   const filtered = await storePage(cookie, '&rankxai-missing=image')
-  check('a filter lists only that gap', filtered.includes('aria-current="true">Main image'))
+  check('a filter lists only that gap', tags(filtered, 'a').some((a) => a.attrs['aria-current'] === 'true' && linkText(filtered, a).startsWith('Main image')))
 } finally {
   php(`foreach ( get_posts( array( 'post_type' => array( 'product', 'attachment' ), 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => -1, 'meta_key' => '_rankxai_check_probe' ) ) as $id ) { wp_delete_post( $id, true ); }`)
   php('delete_option( RankXAI_Product_Check::OPTION ); wp_clear_scheduled_hook( RankXAI_Product_Check::HOOK );')

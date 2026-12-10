@@ -7,6 +7,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { cliContainer } from './containers.mjs'
+import { inputValue, setInputValue } from './html.mjs'
 
 const BASE = process.env.WP_BASE ?? 'http://localhost:8888'
 const APP_ID = 'a3f1c07e-6d4b-4f2a-9c85-1b7e0d3a5f42'
@@ -58,7 +59,7 @@ async function openApproval(cookie, overrides) {
 }
 
 async function decide(cookie, html, decision) {
-  const field = (name) => (html.match(new RegExp(`name="${name}" value="([^"]*)"`)) ?? [])[1]
+  const field = (name) => inputValue(html, name)
   const body = new URLSearchParams({ action: 'rankxai_authorize', decision })
   for (const k of ['_wpnonce', 'request']) {
     const v = field(k)
@@ -190,7 +191,7 @@ try {
   check('orders refused again when switched off', denied(await call('GET', '/wc/v3/orders')))
 
   const used = await decide(cookie, (await openApproval(cookie)).html, 'reject')
-  const reused = await decide(cookie, (await openApproval(cookie)).html.replace(/name="request" value="[^"]*"/, 'name="request" value="notakey"'), 'approve')
+  const reused = await decide(cookie, setInputValue((await openApproval(cookie)).html, 'request', 'notakey'), 'approve')
   check('an unknown or used request key is refused', reused.status === 400 && used.location.includes('success=false'), `${reused.status}`)
 
   console.log('Signing in')

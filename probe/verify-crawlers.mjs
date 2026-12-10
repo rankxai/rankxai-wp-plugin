@@ -8,6 +8,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { cliContainer } from './containers.mjs'
+import { formNonce, hasInput } from './html.mjs'
 
 const BASE = process.env.WP_BASE ?? 'http://localhost:8888'
 const MARK = `rx-crawler-probe-${Date.now()}`
@@ -105,7 +106,6 @@ async function screen(jar) {
 }
 
 const CRAWLER_OPTIONS = ['rankxai_crawlers_enabled', 'rankxai_crawler_tokens', 'rankxai_crawler_ranges', 'rankxai_crawlers_pruned', 'rankxai_crawlers_table', 'rankxai_crawlers_enabled_at']
-const SAVE_NONCE = /name="action" value="rankxai_crawlers_switch"[^]*?name="_wpnonce" value="([a-f0-9]+)"/
 const TABLE_EXISTS_PHP = 'echo RankXAI_Crawlers::table_exists() ? "yes" : "no";'
 const COLUMNS_PHP = 'global $wpdb; echo implode(",", $wpdb->get_col("SHOW COLUMNS FROM " . RankXAI_Crawlers::table()));'
 
@@ -136,9 +136,9 @@ async function run() {
     console.log('\n== B  the switch ==')
     const jar = await login('admin', 'password')
     const s0 = await screen(jar)
-    check(s0.includes('Switch counting on') && s0.includes('name="rankxai_crawlers_enabled" value="1"'), 'the AI crawlers page offers the switch-on button (in the hero while nothing is stored)')
+    check(s0.includes('Switch counting on') && hasInput(s0, 'rankxai_crawlers_enabled', '1'), 'the AI crawlers page offers the switch-on button (in the hero while nothing is stored)')
     check(!s0.includes('Switch counting off'), 'and counting is shown as off')
-    const nonce = SAVE_NONCE.exec(s0)?.[1] ?? ''
+    const nonce = formNonce(s0, 'action', 'rankxai_crawlers_switch') ?? ''
     check(nonce.length > 0, 'CONTROL — the switch form carries a nonce')
     const forged = await adminPost(jar, { action: 'rankxai_crawlers_switch', _wpnonce: 'deadbeef00', rankxai_crawlers_enabled: '1' })
     check(forged.status === 403 && (await readCounts()).json?.enabled === false, `a forged nonce is refused (${forged.status}) and counting stays off`)
@@ -274,7 +274,7 @@ async function run() {
     const privacy = await (await http(`${BASE}/wp-admin/options-privacy.php?tab=policyguide`, { headers: { Cookie: jar } })).text()
     check(privacy.includes('does not store IP addresses'), 'suggested privacy-policy text is offered to the site owner')
 
-    const nonce2 = SAVE_NONCE.exec(s1)?.[1] ?? ''
+    const nonce2 = formNonce(s1, 'action', 'rankxai_crawlers_switch') ?? ''
     const off = await adminPost(jar, { action: 'rankxai_crawlers_switch', _wpnonce: nonce2, rankxai_crawlers_enabled: '0' })
     const offState = await readCounts('&limit=0')
     check(off.status === 302 && offState.json?.enabled === false, 'unticking the box switches it off')

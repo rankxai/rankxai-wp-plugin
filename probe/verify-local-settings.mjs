@@ -15,6 +15,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { cliContainer } from './containers.mjs'
+import { formNonce, formWith, hasInput, input } from './html.mjs'
 
 const BASE = process.env.WP_BASE ?? 'http://localhost:8888'
 const MARK = `rx-local-${Date.now()}`
@@ -87,9 +88,7 @@ const decode = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&qu
 
 /** Every field the Settings form would submit, as a browser would. */
 function settingsForm(html) {
-  const start = html.indexOf('name="action" value="rankxai_save_settings"')
-  const open = html.lastIndexOf('<form', start)
-  const form = html.slice(open, html.indexOf('</form>', start))
+  const form = formWith(html, 'action', 'rankxai_save_settings') ?? ''
   const fields = new URLSearchParams()
   for (const m of form.matchAll(/<input\b[^>]*>/g)) {
     const tag = m[0]
@@ -171,7 +170,7 @@ async function run() {
     doc = await served('/llms.txt')
     check(!doc.body.includes(`Published llms ${MARK}`) && doc.source === 'generated', `emptied, the generated copy is served, not the account's version, until the owner chooses it (${doc.source})`)
     const ask = await page(jar, '/wp-admin/admin.php?page=rankxai-settings')
-    check(ask.html.includes('name="rankxai_use_account[llms_txt]"') && !/name="rankxai_use_account\[llms_txt\]" value="1" checked/.test(ask.html), 'Settings offers an unticked box to use the account’s version')
+    check(hasInput(ask.html, 'rankxai_use_account[llms_txt]') && !('checked' in (input(ask.html, 'rankxai_use_account[llms_txt]', '1')?.attrs ?? {})), 'Settings offers an unticked box to use the account’s version')
     r = await saveSettings(jar, { 'rankxai_use_account[llms_txt]': '1' })
     doc = await served('/llms.txt')
     check(doc.body.startsWith(`# Published llms ${MARK}`) && doc.source === 'published', `ticked, the account's version is served (${doc.source})`)
@@ -209,7 +208,7 @@ async function run() {
 
     console.log('\n== C  redirects from Settings ==')
     const shot = await page(jar, '/wp-admin/admin.php?page=rankxai-settings')
-    const addNonce = /name="action" value="rankxai_add_redirect_now"[^]*?name="_wpnonce" value="([a-f0-9]+)"/.exec(shot.html)?.[1] ?? ''
+    const addNonce = formNonce(shot.html, 'action', 'rankxai_add_redirect_now') ?? ''
     check(addNonce !== '', 'Settings offers an "Add redirect" form with no account')
     check(shot.html.includes('id="rankxai-redirect-csv"') && shot.html.includes('redirect-import.js') && shot.html.includes('rankxaiRedirectImport'), 'and a CSV import, with its script loaded on this page only')
     r = await adminPost(jar, { action: 'rankxai_add_redirect_now', _wpnonce: addNonce, rankxai_from: `/${MARK}-gone`, rankxai_to: '/sample-page/' })
@@ -222,7 +221,7 @@ async function run() {
     check(refused.html.includes('notice-warning') && JSON.parse(evalPhp('echo wp_json_encode( RankXAI_Redirects::items( "/sample-page/" )["items"] );')).length === 0, 'a live page is refused, with the reason shown')
     const forged = await adminPost(jar, { action: 'rankxai_add_redirect_now', _wpnonce: 'deadbeef00', rankxai_from: `/${MARK}-forged`, rankxai_to: '/' })
     check(forged.status === 403, `a forged nonce is refused (${forged.status})`)
-    const exportNonce = /name="action" value="rankxai_export_redirects"[^]*?name="_wpnonce" value="([a-f0-9]+)"/.exec(after.html)?.[1] ?? ''
+    const exportNonce = formNonce(after.html, 'action', 'rankxai_export_redirects') ?? ''
     const csv = await adminPost(jar, { action: 'rankxai_export_redirects', _wpnonce: exportNonce })
     check(csv.status === 200 && csv.type.startsWith('text/csv') && csv.text.startsWith('from,to,code\n') && csv.text.includes(`/${MARK}-gone,/sample-page/,301`), `the download is a CSV of the redirects (${csv.status}, ${csv.type})`)
     evalPhp(`foreach ( RankXAI_Redirects::items( "/${MARK}-gone" )["items"] as $i ) { RankXAI_Redirects::delete( $i["backend"], $i["id"] ); }`)

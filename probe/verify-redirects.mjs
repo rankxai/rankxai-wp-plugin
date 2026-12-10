@@ -10,6 +10,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { cliContainer } from './containers.mjs'
+import { formNonce } from './html.mjs'
 
 const BASE = process.env.WP_BASE ?? 'http://localhost:8888'
 const MARK = `rx-redirect-probe-${Date.now()}`
@@ -278,8 +279,7 @@ async function run() {
     const jar = await login('admin', 'password')
     const screen = await (await http(`${BASE}/wp-admin/admin.php?page=rankxai-settings`, { headers: { Cookie: jar } })).text()
     check(screen.includes(`/${MARK}-screen`), 'the settings screen lists our redirect')
-    const NONCE_RE = new RegExp('name="rankxai_redirect_id" value="' + ownId + '"[^]*?name="_wpnonce" value="([a-f0-9]+)"')
-    const nonce = NONCE_RE.exec(screen)?.[1] ?? ''
+    const nonce = formNonce(screen, 'rankxai_redirect_id', String(ownId)) ?? ''
     check(nonce.length > 0, 'CONTROL — the Remove form carries a nonce')
 
     const forged = await adminPost(jar, { action: 'rankxai_delete_redirect', rankxai_redirect_id: ownId, _wpnonce: 'deadbeef00' })

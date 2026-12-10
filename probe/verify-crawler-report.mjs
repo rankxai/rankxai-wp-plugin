@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cliContainer, wpContainer } from './containers.mjs'
+import { formNonce } from './html.mjs'
 
 const BASE = process.env.WP_BASE ?? 'http://localhost:8888'
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
@@ -57,8 +58,6 @@ async function login(user, password) {
   return cookies.join('; ')
 }
 const page = async (jar, q = '') => (await http(`${BASE}/wp-admin/admin.php?page=rankxai-crawlers${q}`, { headers: { Cookie: jar } })).text()
-const ADD_NONCE = /name="action" value="rankxai_add_redirect"[^]*?name="_wpnonce" value="([a-f0-9]+)"/
-const CLEAR_NONCE = /name="action" value="rankxai_clear_counts"[^]*?name="_wpnonce" value="([a-f0-9]+)"/
 async function adminPost(jar, fields) {
   const res = await http(`${BASE}/wp-admin/admin-post.php`, {
     method: 'POST',
@@ -80,7 +79,7 @@ async function settle(from) {
   return requests().find((x) => x.from === from) ?? null
 }
 async function addRedirect(jar, from, to) {
-  const nonce = ADD_NONCE.exec(await page(jar))?.[1] ?? ''
+  const nonce = formNonce(await page(jar), 'action', 'rankxai_add_redirect') ?? ''
   const status = await adminPost(jar, { action: 'rankxai_add_redirect', _wpnonce: nonce, rankxai_from: from, rankxai_to: to, rankxai_source: 'crawlers' })
   return { status, nonce }
 }
@@ -288,7 +287,7 @@ async function run() {
     // ── F ─────────────────────────────────────────────────────────────────
     console.log('\n== F  counting start date and Clear counts ==')
     const before = await page(jar)
-    const clearNonce = CLEAR_NONCE.exec(before)?.[1] ?? ''
+    const clearNonce = formNonce(before, 'action', 'rankxai_clear_counts') ?? ''
     check(clearNonce.length > 0, 'CONTROL — a Clear counts form is on the page')
     check((await adminPost(jar, { action: 'rankxai_clear_counts', _wpnonce: 'deadbeef00' })) === 403, 'a forged Clear is refused')
     check((await adminPost(jar, { action: 'rankxai_clear_counts', _wpnonce: clearNonce })) === 302, 'Clear counts runs')

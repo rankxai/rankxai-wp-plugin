@@ -9,6 +9,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { cliContainer, wpContainer } from './containers.mjs'
+import { hasInput } from './html.mjs'
 
 const BASE = process.env.WP_BASE ?? 'http://localhost:8888'
 const USER = process.env.WP_USER ?? 'admin'
@@ -351,7 +352,7 @@ async function run() {
   has(/Nothing is being served at this address/, screen)
     ? ok('SCREEN — and it states, per document, what is actually live')
     : bad('SCREEN — no per-document state sentence')
-  has(/Until you connect, this plugin sends nothing to RankX AI/, screen) && has(/name="action" value="rankxai_connect"/, screen)
+  has(/Until you connect, this plugin sends nothing to RankX AI/, screen) && hasInput(screen, 'action', 'rankxai_connect')
     ? ok('SCREEN — unconnected, it says nothing is sent and offers Connect')
     : bad('SCREEN — the account section did not render its unconnected state')
   has(/name="rankxai_twins_enabled"/, screen)

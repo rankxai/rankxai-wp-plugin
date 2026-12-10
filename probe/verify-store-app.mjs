@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { cliContainer } from './containers.mjs'
+import { formNonce, forms, hasInput, inputValue } from './html.mjs'
 
 const BASE = process.env.WP_BASE ?? 'http://localhost:8888'
 const APP_ID = 'a3f1c07e-6d4b-4f2a-9c85-1b7e0d3a5f42'
@@ -129,8 +130,9 @@ async function main() {
     check(quiet.filter((w) => w.host === 'app.rankxai.com').length === 0, 'no request to RankX AI while an unconnected administrator browses every page (G7)', JSON.stringify(quiet).slice(0, 200))
 
     console.log('\n== B  the Connect button ==')
-    const form = /<form[^>]*target="_blank"[^>]*>[^]*?name="_wpnonce" value="([0-9a-f]+)"[^]*?<\/form>/.exec(store.html)
-    check(Boolean(form), 'CONTROL — found the Connect form and its nonce')
+    const connectForm = forms(store.html).find((f) => f.attrs.target === '_blank' && hasInput(f.html, 'action', 'rankxai_connect'))
+    const form = connectForm && [connectForm.html, inputValue(connectForm.html, '_wpnonce')]
+    check(Boolean(form?.[1]), 'CONTROL — found the Connect form and its nonce')
     const click = await http(`${BASE}/wp-admin/admin-post.php`, { method: 'POST', redirect: 'manual', headers: { Cookie: jar, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ action: 'rankxai_connect', _wpnonce: form?.[1] ?? '' }) })
     const to = click.headers.get('location') ?? ''
     const toUrl = to ? new URL(to) : null
@@ -255,7 +257,8 @@ async function main() {
     stub([{ path: '/api/store-app/wp/connection', status: 200, body: { disconnected: true } }])
     clearWitness()
     const connectedSettings = await page(jar, '/wp-admin/admin.php?page=rankxai-settings')
-    const dForm = /<input type="hidden" name="action" value="rankxai_disconnect" \/><input type="hidden" id="_wpnonce" name="_wpnonce" value="([0-9a-f]+)"/.exec(connectedSettings.html)
+    const dNonce = formNonce(connectedSettings.html, 'action', 'rankxai_disconnect')
+    const dForm = dNonce && [null, dNonce]
     check(Boolean(dForm), 'CONTROL — found the Disconnect form')
     await http(`${BASE}/wp-admin/admin-post.php`, { method: 'POST', redirect: 'manual', headers: { Cookie: jar, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ action: 'rankxai_disconnect', _wpnonce: dForm?.[1] ?? '' }) })
     const told = witness().filter((w) => w.host === 'app.rankxai.com')
