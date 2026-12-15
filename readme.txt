@@ -111,7 +111,7 @@ Site checks and View as AI fetch your own pages (user agent `RankXAI-SiteCheck`)
 
 * Geist typeface by Vercel and basement.studio, SIL Open Font License 1.1 (`assets/fonts/Geist-OFL.txt`).
 * The image studio's three sample photos were generated for RankX AI with an AI image model, show no real product, brand or person, and are released under GPLv2 or later.
-* The store app's build includes Vite's module-preload helper, MIT License (https://github.com/vitejs/vite).
+* The store app's build includes Vite's module-preload helper, MIT License.
 
 == Changelog ==
 
