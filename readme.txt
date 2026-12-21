@@ -59,15 +59,15 @@ No. Everything under "Free, with no account" works without one.
 
 = What does connecting give RankX AI access to? =
 
-You approve it on a screen in wp-admin. That creates a user called "RankX AI" with its own role and an Application Password only RankX AI holds.
+You approve it on WordPress's own Application Passwords screen, as with any service that publishes to WordPress. The plugin creates no user or password. Approve as a Shop Manager or Editor to give RankX AI only that role's rights.
 
-It can create, edit and publish posts, pages, media and products and their categories and tags (including status, address and parent, and a product's price and stock), and move them to the trash. It can read redirects and WooCommerce's settings and status. It cannot change a page's template, trash, unpublish, move or hide from search engines the front page, posts page, privacy policy or store pages, add or remove redirects, change any settings or webhooks, switch this plugin's features on or off, install plugins or themes, manage users, or sign in to wp-admin. The password works only through the REST API and an allow list (posts, pages, products, media, their categories and tags, this plugin's routes, and reading), cannot post unfiltered HTML and cannot delete permanently. Orders, customers, users, reviews and full comments stay off until you allow them in RankX AI › Settings, and are then read only.
+While this plugin is active, RankX AI's password can create, edit and publish posts, pages, media and products and their categories and tags, and move them to the trash, and read redirects and WooCommerce's settings and status. It cannot change a page's template, trash, unpublish, move or hide from search engines the front page, posts page, privacy policy or store pages, change redirects, settings or webhooks, switch this plugin's features on or off, install plugins or themes, or manage users. It works only through the REST API and an allow list, cannot post unfiltered HTML and cannot delete permanently. Orders, customers, users, reviews and full comments stay off until you allow them in RankX AI › Settings, and are then read only.
 
-**Disconnect** in RankX AI › Settings, or deactivating the plugin, removes the user and its password.
+**Disconnect** in RankX AI › Settings, or deactivating the plugin, deletes RankX AI's password.
 
 = What happens if I uninstall it? =
 
-The connection, user and password are removed. Unless you tick "Keep RankX AI's settings and data" in Settings, its settings, counts and cached copies are removed too.
+The connection and RankX AI's password are removed. Unless you tick "Keep RankX AI's settings and data" in Settings, its settings, counts and cached copies are removed too.
 
 == External services ==
 
@@ -77,7 +77,7 @@ RankX AI: https://rankxai.com · Terms: https://rankxai.com/terms-of-service · 
 
 = RankX AI (app.rankxai.com), only after you connect =
 
-* **Connect** opens `https://app.rankxai.com/connect/wordpress` with this site's address, its wp-admin address, your user ID and a one-time code. When you approve, the browser returns to RankX AI with the site's address, the "RankX AI" user's login and its new Application Password, as WordPress's own Application Password screen does.
+* **Connect** opens `https://app.rankxai.com/connect/wordpress` with this site's address, its wp-admin address, your user ID and a one-time code. When you approve on WordPress's Application Passwords screen, WordPress returns the site's address, your login and the new password to RankX AI.
 * **The Store page, and a product's RankX AI panel when you open it,** ask `https://app.rankxai.com/api/store-app/wp/session` for a ten-minute session (site and wp-admin addresses, the administrator's user ID and name, the site's token). The store app, or the panel for that one product, then calls `https://app.rankxai.com/api/store-app` from the browser, and sends an error's message, stack trace and page address to `https://app.rankxai.com/api/store-app/client-error`, at most three a page.
 * **Search Console.** Connecting it from the Store page opens Google's sign-in in a new tab, so RankX AI can read this site's Search Console data. Google's terms: https://policies.google.com/terms · privacy: https://policies.google.com/privacy
 * **Images** come from `https://assets.rankxai.com` and, in AI shopping results, from the third-party stores those answers link to, on the Store page only.

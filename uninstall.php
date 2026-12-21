@@ -28,13 +28,6 @@ function rankxai_uninstall_current_site() {
 		delete_option( RankXAI_Connection::STATES_OPTION );
 		delete_option( 'rankxai_site_token_rotating' );
 		RankXAI_Connection::remove_app_passwords();
-		$rankxai_connector = __DIR__ . '/includes/class-rankxai-connector.php';
-		if ( file_exists( $rankxai_connector ) ) {
-			require_once $rankxai_connector;
-			RankXAI_Connector::remove_user();
-			delete_option( RankXAI_Connector::OPTION_APPROVER );
-			remove_role( RankXAI_Connector::ROLE );
-		}
 	}
 
 	// Every event of each hook, including those scheduled with arguments.

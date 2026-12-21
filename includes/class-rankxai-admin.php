@@ -153,9 +153,6 @@ class RankXAI_Admin {
 			self::$hooks[] = $view;
 			add_action( 'load-' . $view, array( 'RankXAI_View_As_AI', 'guard' ) );
 		}
-
-		// Where an administrator approves RankX AI's connection user.
-		add_submenu_page( 'options.php', __( 'Connect RankX AI', 'rankxai' ), __( 'Connect RankX AI', 'rankxai' ), 'manage_options', RankXAI_Connector::PAGE, array( 'RankXAI_Connector', 'render' ) );
 	}
 
 	/**

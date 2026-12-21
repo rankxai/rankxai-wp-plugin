@@ -2,9 +2,10 @@
 /**
  * What RankX AI's Application Password may do on this site.
  *
- * Connecting creates a RankX AI user with its own limited role, and an
- * Application Password for it. For that password, every REST request is also
- * refused unless it is on the list below, and it cannot post unfiltered HTML.
+ * The site owner approves RankX AI on WordPress's own Application Passwords
+ * screen, which stores RankX AI's application id with the password. For that
+ * password, every REST request is refused unless it is on the list below, and
+ * it cannot post unfiltered HTML.
  *
  * @package RankXAI
  */
@@ -385,12 +386,12 @@ class RankXAI_Access_Scope {
 	}
 
 	/**
-	 * Whether this request comes from RankX AI's connection: its Application Password, or its user signed in any other way.
+	 * Whether this request comes from RankX AI's connection, that is, its Application Password.
 	 *
 	 * @return bool
 	 */
 	public static function is_connection_request() {
-		return self::is_rankxai_password() || RankXAI_Connector::is_connector( get_current_user_id() );
+		return self::is_rankxai_password();
 	}
 
 	/**

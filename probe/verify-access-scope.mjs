@@ -208,19 +208,24 @@ try {
   const onSite = await call(ours, 'POST', `/rankxai/v1/seo/${seoPost.json?.id}`, { fields: { canonical: `${BASE}/scope-probe-canonical/` } })
   check('a canonical on this site is accepted', onSite.status === 200, `${onSite.status} ${onSite.code}`)
 
-  console.log('The connector user signed in some other way')
-  const viaUser = wp('eval', [
-    "RankXAI_Connector::ensure_role(); $id = RankXAI_Connector::ensure_user();",
-    "wp_set_current_user( $id );",
-    "$a = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/plugins' ) );",
-    "$b = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/settings' ) );",
-    "echo wp_json_encode( array( $a->get_status(), $a->as_error() ? $a->as_error()->get_error_code() : '', $b->get_status(), current_user_can( 'unfiltered_html' ) ) );",
-    "RankXAI_Connector::remove_user();",
-  ].join(' '))
-  const [aStatus, aCode, bStatus, unfiltered] = JSON.parse(viaUser || '[]')
-  check('the allow list still applies', aStatus === 403 && aCode === 'rankxai_not_allowed' && bStatus === 403, viaUser)
-  check('and it still has no unfiltered_html', unfiltered === false, viaUser)
-  check("use the plugin's own routes", (await call(ours, 'GET', '/rankxai/v1/manifest')).status === 200)
+  console.log('Approved as a Shop Manager instead of an administrator')
+  const shopLogin = `scope-probe-shop-${Date.now()}`
+  const shopId = wp('user', 'create', shopLogin, `${shopLogin}@example.com`, '--role=shop_manager', '--porcelain')
+  try {
+    const shopPw = wp('user', 'application-password', 'create', shopId, 'scope-probe-shop', `--app-id=${APP_ID}`, '--porcelain')
+    const asShop = (method, route, body) => fetch(`${BASE}/?rest_route=${encodeURIComponent(route)}`, {
+      method,
+      headers: { Authorization: 'Basic ' + Buffer.from(`${shopLogin}:${shopPw}`).toString('base64'), 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }))
+    const conn = await asShop('GET', '/rankxai/v1/connection')
+    check("the plugin's own routes accept it", conn.status === 200 && conn.json?.rankxaiPassword === true, JSON.stringify(conn.json))
+    check('it can still write content', (await asShop('POST', '/wp/v2/posts', { title: 'Scope probe shop', status: 'draft' })).status === 201)
+    const plugins = await asShop('GET', '/wp/v2/plugins')
+    check('the allow list still applies', plugins.status === 403 && plugins.json?.code === 'rankxai_not_allowed', `${plugins.status} ${plugins.json?.code}`)
+  } finally {
+    wpSoft('user', 'delete', shopId, '--yes')
+  }
 
   console.log('Control: any other Application Password is untouched')
   const u = await call(other, 'POST', '/wp/v2/users/1', { first_name: 'Admin' })

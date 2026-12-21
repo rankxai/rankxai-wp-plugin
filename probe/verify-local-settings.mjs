@@ -286,8 +286,8 @@ async function run() {
     console.log('\n== G  hidden pages have a title ==')
     const view = await page(jar, `/wp-admin/admin.php?page=rankxai-view-as-ai&post=${postId}`)
     check(/<title>View as AI/.test(view.html), 'View as AI has its title')
-    const connect = await page(jar, '/wp-admin/admin.php?page=rankxai-authorize')
-    check(/<title>Connect RankX AI/.test(connect.html), 'the Connect page has its title')
+    const index = await (await fetch(`${BASE}/?rest_route=/`)).json()
+    check(!index?.authentication?.rankxai, 'the plugin advertises no approval screen of its own')
     const log = wpSoft('eval', `$f = WP_CONTENT_DIR . "/debug.log"; echo file_exists( $f ) ? substr( file_get_contents( $f ), ${debugBefore} ) : "";`) ?? ''
     check(!/strip_tags\(\): Passing null|rankxai/i.test(log), 'and the debug log gained nothing from the plugin', log.slice(0, 300))
   } finally {

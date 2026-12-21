@@ -124,7 +124,7 @@ class RankXAI_REST {
 	 * @return bool
 	 */
 	public static function can_manage_documents() {
-		return RankXAI_Connector::can_manage();
+		return RankXAI_Connection::can_manage();
 	}
 
 	/**
@@ -137,7 +137,7 @@ class RankXAI_REST {
 	 * @return bool|WP_Error
 	 */
 	public static function can_act_in_browser( $request ) {
-		if ( ! current_user_can( 'manage_options' ) || RankXAI_Connector::is_connector( get_current_user_id() ) ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
 			return false;
 		}
 		if ( null !== rest_get_authenticated_app_password() ) {

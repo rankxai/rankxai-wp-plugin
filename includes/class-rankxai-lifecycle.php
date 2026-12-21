@@ -66,11 +66,10 @@ class RankXAI_Lifecycle {
 	}
 
 	/**
-	 * Disconnect this site, remove the RankX AI role, and unschedule its events.
+	 * Disconnect this site and unschedule its events.
 	 */
 	private static function deactivate_site() {
 		RankXAI_Connection::on_deactivate();
-		remove_role( RankXAI_Connector::ROLE );
 		RankXAI_Scan::on_deactivate();
 		// Every event of each hook, including those scheduled with arguments.
 		foreach ( self::CRON_HOOKS as $hook ) {

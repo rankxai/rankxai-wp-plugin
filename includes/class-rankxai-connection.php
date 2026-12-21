@@ -3,7 +3,7 @@
  * The connection to a RankX AI account, made from wp-admin.
  *
  * A site token is accepted only with a one-time state this site issued.
- * Disconnecting removes the token, RankX AI's Application Passwords and its user.
+ * Disconnecting removes the token and RankX AI's Application Passwords.
  *
  * @package RankXAI
  */
@@ -106,12 +106,14 @@ class RankXAI_Connection {
 	}
 
 	/**
-	 * An administrator, or RankX AI's own user.
+	 * An administrator, or RankX AI's Application Password on an account that can edit others' posts.
+	 *
+	 * The site owner may approve RankX AI as a Shop Manager or Editor, so it has only that role's rights.
 	 *
 	 * @return bool
 	 */
 	public static function can_manage() {
-		return RankXAI_Connector::can_manage();
+		return current_user_can( 'manage_options' ) || ( RankXAI_Access_Scope::is_rankxai_password() && current_user_can( 'edit_others_posts' ) );
 	}
 
 	/**
@@ -171,7 +173,7 @@ class RankXAI_Connection {
 			'app_url'       => $app,
 			'is_store'      => ! empty( $body['isStore'] ),
 			'connected_at'  => gmdate( 'c' ),
-			'connected_by'  => RankXAI_Connector::is_connector( get_current_user_id() ) ? RankXAI_Connector::owner_id() : get_current_user_id(),
+			'connected_by'  => get_current_user_id(),
 		);
 		update_option( self::OPTION, $link, false );
 		RankXAI_Session_Cache::clear_all();
@@ -282,10 +284,7 @@ class RankXAI_Connection {
 		delete_option( 'rankxai_product_events' );
 		wp_clear_scheduled_hook( 'rankxai_send_product_events' );
 		RankXAI_Session_Cache::clear_all();
-		$removed = self::remove_app_passwords();
-		RankXAI_Connector::remove_user();
-		delete_option( RankXAI_Connector::OPTION_APPROVER );
-		return $removed;
+		return self::remove_app_passwords();
 	}
 
 	/**
