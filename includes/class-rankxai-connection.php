@@ -269,7 +269,7 @@ class RankXAI_Connection {
 	}
 
 	/**
-	 * Tell RankX AI, then remove the token, its Application Passwords and its user.
+	 * Tell RankX AI, then remove the token and its Application Passwords.
 	 *
 	 * @param string $reason 'disconnected', 'deactivated' or 'uninstalled'.
 	 * @return int How many Application Passwords were removed.

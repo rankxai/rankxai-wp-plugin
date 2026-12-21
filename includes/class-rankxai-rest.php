@@ -45,7 +45,7 @@ class RankXAI_REST {
 		 * LiteSpeed Cache's own control; a no-op without that plugin.
 		 */
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed's public hook.
-		do_action( 'litespeed_control_set_nocache', 'RankX AI connector responses are per-request state' );
+		do_action( 'litespeed_control_set_nocache', 'RankX AI responses are per-request state' );
 
 		return $result;
 	}
